@@ -1,3 +1,8 @@
+> **Notice**: **Genesis Worker OpenJiuwen** is an independent downstream fork of [openJiuwen-ai/jiuwenswarm](https://github.com/openJiuwen-ai/jiuwenswarm) (Apache-2.0).
+> See [Git Workflow Guide](docs/zh/GIT_WORKFLOW.md) for branching and upstream sync conventions.
+
+---
+
 <p align="center">
   <img src="https://raw.gitcode.com/openJiuwen/jiuwenswarm/raw/develop/docs/assets/images/logo.svg" alt="JiuwenSwarm Logo" width="160" />
 </p>
