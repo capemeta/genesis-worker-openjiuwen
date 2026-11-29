@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 import uuid
 
+from jiuwenswarm.common.schema.message import ReqMethod
 from jiuwenswarm.common.utils import append_jsonl_log, get_user_workspace_dir
 from jiuwenswarm.extensions.video_duplex.backend.error_details import duplex_failure
 from jiuwenswarm.extensions.video_duplex.backend import (
@@ -28,11 +29,8 @@ from jiuwenswarm.extensions.video_duplex.backend.qwen_omni_gateway import (
 from jiuwenswarm.extensions.video_duplex.backend.qwen_omni_tools import qwen_omni_tools
 from jiuwenswarm.extensions.video_duplex.backend.tasks.prompts import task_receipt_followup
 from jiuwenswarm.extensions.video_duplex.backend.video_files import normalize_file_items
-from jiuwenswarm.server.runtime.session.session_history import append_history_record
-from jiuwenswarm.server.runtime.session.session_metadata import (
-    get_session_metadata,
-    update_session_metadata,
-)
+from .task_adapter import task_agent_query
+
 _ALLOWED_IMAGE_MIME_TYPES = {"image/jpeg", "image/png", "image/webp"}
 logger = logging.getLogger(__name__)
 
@@ -552,6 +550,11 @@ def register_video_live_handler(
                     }
                     result = {**result, "delegation": call.task}
                     break
+                if call.name == "jiuwen_task_answer" and scope.startswith("task-duplex:"):
+                    # The original browser question controller owns validation and submission.
+                    result = {**result, "decision": "response", "response": "", "delegation": "",
+                              "interaction_answer": call.arguments}
+                    break
                 receipt = await search_manager.operate(
                     owner, scope, call, ws=ws, approvals_only=True, user_instruction=question or instruction,
                 )
@@ -620,6 +623,7 @@ def register_video_live_handler(
                 "timing": result.get("timing"),
                 "tools_used": tools_used,
                 "search_job": search_job,
+                **({"interaction_answer": result["interaction_answer"]} if result.get("interaction_answer") else {}),
                 **({"queue_management": queue_management} if queue_management is not None else {}),
             },
         )
@@ -630,6 +634,7 @@ def register_video_live_handler(
             payload={
                 "response": result.get("response"),
                 "search_job": search_job,
+                **({"interaction_answer": result["interaction_answer"]} if result.get("interaction_answer") else {}),
                 **({"queue_management": queue_management} if queue_management is not None else {}),
             },
         )
@@ -696,6 +701,8 @@ def register_video_live_handler(
         await channel.send_response(ws, req_id, ok=True, payload={"logged": True})
 
     async def _append_conversation(ws, req_id, params, session_id):
+        from agent_gateway.channel_manager.web.web_connect import WebChannel
+
         del session_id
         visible_session_id = str(params.get("session_id") or "").strip()
         event_id = str(params.get("event_id") or "").strip()
@@ -802,42 +809,35 @@ def register_video_live_handler(
             extra = {"files": files}
             content = ""
 
-        previous_title: str | None = None
-        metadata = get_session_metadata(visible_session_id, cache_bust=True)
-        if role == "user" and content.strip():
-            # Refresh before history writes so a rename by AgentServer is respected.
-            previous_title = str(metadata.get("title") or "")
-            if previous_title == "Full-duplex conversation":
-                # Older plugin versions persisted this placeholder as a real title.
-                # Reuse Jiuwen's auto-title policy when that conversation resumes.
-                update_session_metadata(
-                    session_id=visible_session_id,
-                    clear_title=True,
-                    user_content=content,
-                    touch_last_message_at=False,
-                    sync_write=True,
-                )
+        try:
+            result = await task_agent_query(
+                agent_client, ReqMethod.VIDEO_CONVERSATION_APPEND,
+                {
+                    "event_id": event_id,
+                    "role": role,
+                    "content": content,
+                    "timestamp": timestamp,
+                    "event_type": event_type,
+                    "extra": extra,
+                },
+                visible_session_id,
+                WebChannel.connection_user_id(ws) or "",
+                metadata=getattr(ws, "_web_routing", None),
+            )
+        except Exception:
+            await channel.send_response(
+                ws, req_id, ok=False, code="VIDEO_HISTORY_UNAVAILABLE",
+                message="Unable to append Full-duplex history.",
+            )
+            return
 
-        append_history_record(
-            session_id=visible_session_id,
-            request_id=f"video-duplex-{event_id}",
-            channel_id="video_duplex",
-            role=role,
-            content=content,
-            timestamp=timestamp,
-            event_type=event_type,
-            extra=extra,
-            mode=str(metadata.get("mode") or ("team.design" if metadata.get("work_mode") == "design" else "agent")),
-        )
-        if previous_title is not None:
-            title = str(get_session_metadata(visible_session_id).get("title") or "")
-            if title and title != previous_title:
-                # The native listener updates both the header and workspace sidebar.
-                await channel.send_event(ws, "session.updated", {
-                    "session_id": visible_session_id,
-                    "title": title,
-                    "display_title": title,
-                })
+        title = result.get("updated_title")
+        if title:
+            await channel.send_event(ws, "session.updated", {
+                "session_id": visible_session_id,
+                "title": title,
+                "display_title": title,
+            })
         await channel.send_response(
             ws,
             req_id,
@@ -846,8 +846,7 @@ def register_video_live_handler(
         )
 
     async def _core_receipts(ws, req_id, params, session_id):
-        from .task_adapter import task_identity, task_agent_query
-        from jiuwenswarm.common.schema.message import ReqMethod
+        from .task_adapter import task_identity
 
         try:
             owner, scope = task_identity(ws, str((params or {}).get("search_session_id") or ""))

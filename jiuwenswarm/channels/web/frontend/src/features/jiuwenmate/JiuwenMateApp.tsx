@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { webClient, webRequest } from '../../services/webClient';
+import { isTransientManagementError, waitForClientContext } from '../../services/extensionsV2Api';
 import { ColleagueDeleteDialog } from './components/ColleagueDeleteDialog';
 import { ImAuthorizeDialog } from './components/ImAuthorizeDialog';
 import { WelinkOauthDialog } from './components/WelinkOauthDialog';
@@ -17,6 +18,7 @@ import {
   finishColleagueAuthorization,
   openColleagueAuthorization,
   openColleagueCreation,
+  clearWorkspaceIntent,
   openColleagueMessages,
   openColleagueProfile,
   openColleagueWorkspace,
@@ -83,12 +85,19 @@ import type {
 } from './types';
 import { useGroupDirectory } from '../groupChat/useGroupDirectory';
 import { useModelRefreshStatus } from '../settings/modules/models/useModelRefreshStatus';
-import { requestSettingsModule, SETTINGS_MODULE_NAVIGATION_EVENT, type SettingsModuleTarget } from '../settings/settingsNavigation';
+import {
+  requestSettingsModule,
+  SETTINGS_MODULE_NAVIGATION_EVENT,
+  type SettingsModuleTarget,
+  type SettingsNavigationTarget,
+} from '../settings/settingsNavigation';
 import './jiuwenmate.css';
 
 export interface JiuwenMateAppProps {
   onExit: () => void;
-  renderExistingPage: (nav: JiuwenMateExistingPage, initialSettingsModuleId?: SettingsModuleTarget) => ReactNode;
+  renderExistingPage: (nav: JiuwenMateExistingPage, settingsNavigation?: SettingsNavigationTarget) => ReactNode;
+  /** Reused pages whose feature is switched off; they leave the rail and close if open. */
+  hiddenExistingPages?: readonly JiuwenMateExistingPage[];
   confirmDiscardSettings?: () => boolean;
   /** Plaza "use" on an installed expert opens the employee creation page for that package. */
   useInstalledExpertRef?: MutableRefObject<(packageName: string) => void>;
@@ -103,6 +112,7 @@ type PendingConfirm =
 type LoadStatus = 'loading' | 'ready' | 'failed';
 
 const EMPTY_MODEL_CATALOG: JiuwenMateModelCatalog = { models: [], defaultModelId: '', defaultModelLabel: '' };
+const NO_HIDDEN_PAGES: readonly JiuwenMateExistingPage[] = [];
 const SCHEDULE_REFRESH_INTERVAL_MS = 5_000;
 const EMPTY_MISSING_CAPABILITIES: MutableColleagueCapabilitySelections = {
   skills: [],
@@ -129,6 +139,7 @@ interface SkillInstallReply {
 export function JiuwenMateApp({
   onExit,
   renderExistingPage,
+  hiddenExistingPages = NO_HIDDEN_PAGES,
   confirmDiscardSettings,
   useInstalledExpertRef,
   groupId,
@@ -159,7 +170,7 @@ export function JiuwenMateApp({
   const [modelCatalog, setModelCatalog] = useState<JiuwenMateModelCatalog>(EMPTY_MODEL_CATALOG);
   const [activeRailView, setActiveRailView] = useState<JiuwenMateRailView>('office');
   const [existingPage, setExistingPage] = useState<JiuwenMateExistingPage | null>(null);
-  const [requestedSettingsModuleId, setRequestedSettingsModuleId] = useState<SettingsModuleTarget>();
+  const [requestedSettingsNavigation, setRequestedSettingsNavigation] = useState<SettingsNavigationTarget>();
   const [installedExperts, setInstalledExperts] = useState<readonly JiuwenMateTemplate[]>([]);
   const visibleInstalledExperts = useMemo(
     () =>
@@ -215,7 +226,11 @@ export function JiuwenMateApp({
     setLoadError('');
     try {
       const [colleagues, welinkResult] = await Promise.all([
-        api.loadColleagues(),
+        api.loadColleagues().catch(async (error) => {
+          if (!isTransientManagementError(error) || requestId !== colleagueLoadRequest.current) throw error;
+          if (!(await waitForClientContext()) || requestId !== colleagueLoadRequest.current) throw error;
+          return api.loadColleagues();
+        }),
         webRequest<{
           agent_ids?: string[];
           bindings?: Array<{ config_id?: string; persistent_agent_id?: string; channel_enabled?: boolean }>;
@@ -281,6 +296,7 @@ export function JiuwenMateApp({
 
   useEffect(() => {
     void loadColleagues();
+    return () => { colleagueLoadRequest.current += 1; };
   }, [loadColleagues]);
 
   useEffect(() => {
@@ -295,9 +311,15 @@ export function JiuwenMateApp({
     void loadColleagues();
   }, [loadColleagues, modelRefreshStatus]);
 
-  // A group route always lands in the chat view, where group chats live.
+  const activatedGroupIdRef = useRef<string | undefined>(undefined);
+  // Activate chat on group entry, without stealing navigation after a background refresh.
   useEffect(() => {
-    if (!groupId || loadStatus !== 'ready') return;
+    if (!groupId) {
+      activatedGroupIdRef.current = undefined;
+      return;
+    }
+    if (loadStatus !== 'ready' || activatedGroupIdRef.current === groupId) return;
+    activatedGroupIdRef.current = groupId;
     setExistingPage(null);
     setPublicLabel(null);
     setActiveRailView('messages');
@@ -424,27 +446,35 @@ export function JiuwenMateApp({
 
   const handleRailViewChange = (view: JiuwenMateRailView) => {
     if (view === 'office' && groupId) onSelectGroup();
+    if (view === 'messages') setWorkspaceIntent(clearWorkspaceIntent);
     showFeature(view, view === 'office' ? openOffice : openColleagueMessages);
   };
 
   const handleOpenExistingPage = useCallback(
-    (nav: JiuwenMateExistingPage, labelKey: string, settingsModuleId?: SettingsModuleTarget) => {
+    (nav: JiuwenMateExistingPage, labelKey: string, settingsTarget?: SettingsModuleTarget | SettingsNavigationTarget) => {
       if (!canLeaveSettings(nav)) return;
       setExistingPage(nav);
       setPublicLabel(labelKey);
-      setRequestedSettingsModuleId(settingsModuleId);
+      setRequestedSettingsNavigation(typeof settingsTarget === 'string' ? { moduleId: settingsTarget } : settingsTarget);
     },
     [canLeaveSettings],
   );
 
   useEffect(() => {
     const handler = (event: Event) => {
-      const moduleId = (event as CustomEvent<SettingsModuleTarget>).detail;
-      handleOpenExistingPage('settings', 'jiuwenmate.nav.settings', moduleId);
+      const target = (event as CustomEvent<SettingsModuleTarget | SettingsNavigationTarget>).detail;
+      handleOpenExistingPage('settings', 'jiuwenmate.nav.settings', target);
     };
     window.addEventListener(SETTINGS_MODULE_NAVIGATION_EVENT, handler);
     return () => window.removeEventListener(SETTINGS_MODULE_NAVIGATION_EVENT, handler);
   }, [handleOpenExistingPage]);
+
+  useEffect(() => {
+    if (existingPage && hiddenExistingPages.includes(existingPage)) {
+      setExistingPage(null);
+      setPublicLabel(null);
+    }
+  }, [existingPage, hiddenExistingPages]);
 
   const openPlaza = () => handleOpenExistingPage('agents', 'jiuwenmate.nav.plaza');
   const startCreation = () => {
@@ -1060,6 +1090,7 @@ export function JiuwenMateApp({
       <JiuwenMateRail
         activeView={activeRailView}
         activePublicLabel={publicLabel}
+        hiddenPages={hiddenExistingPages}
         onViewChange={handleRailViewChange}
         onOpenExistingPage={handleOpenExistingPage}
         onExit={onExit}
@@ -1071,7 +1102,7 @@ export function JiuwenMateApp({
       >
         {existingPage ? (
           <div className="jiuwenmate-reused-page" data-testid="jiuwenmate-reused-page" data-variant={existingPage}>
-            {renderExistingPage(existingPage, requestedSettingsModuleId)}
+            {renderExistingPage(existingPage, requestedSettingsNavigation)}
           </div>
         ) : (
           renderFeature()

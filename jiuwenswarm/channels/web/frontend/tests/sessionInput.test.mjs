@@ -212,6 +212,36 @@ function addOriginalUser(c, content = 'original question') {
   }));
 }
 
+test('a restored unanswered question renders only when no live prompt owns it', async (context) => {
+  const c = await mount(context);
+  try {
+    const pending = {
+      request_id: 'skillpack-history-6520', source: 'ask_user_interrupt',
+      questions: [{ question: 'Choose a SkillPack', header: 'SkillPack', options: [{ label: 'Use pack' }] }],
+    };
+    const messages = parseHistoryJsonFileToPreviewMessages([{
+      ...pending, id: 'ask-6520', role: 'assistant', event_type: 'chat.ask_user_question', timestamp: 1,
+    }], c.sid);
+    await act(async () => c.store.replaceHistoryMessages(c.sid, messages));
+    assert.ok(document.querySelector('[data-testid="interaction-slot-qa-summary"]'));
+    c.receive('chat.ask_user_question', pending);
+    await c.flush();
+    assert.equal(document.querySelector('[data-testid="interaction-slot-qa-summary"]'), null);
+    assert.equal(c.runtime().pendingQuestions[0].request_id, pending.request_id);
+    await act(async () => {
+      c.store.setActiveSessionId('another-conversation');
+    });
+    await act(async () => {
+      c.store.setActiveSessionId(c.sid);
+      c.store.replaceHistoryMessages(c.sid, messages);
+    });
+    assert.equal(document.querySelector('[data-testid="interaction-slot-qa-summary"]'), null);
+    assert.equal(c.runtime().pendingQuestions[0].request_id, pending.request_id);
+  } finally {
+    await c.dispose();
+  }
+});
+
 test('terminal forwarding error settles the current stream without sending queued input', async (context) => {
   const c = await mount(context);
   try {
@@ -316,6 +346,42 @@ test('MoA status events stay transient, isolate executions and clear after termi
     assert.deepEqual(c.runtime().moaOperations, {});
     status('late-verifier', 'verification');
     assert.deepEqual(c.runtime().moaOperations, {}, 'late starts must not revive a finished turn');
+  } finally {
+    await c.dispose();
+  }
+});
+
+test('duplicate execution.error adds only one conversation error', async (context) => {
+  const c = await mount(context);
+  try {
+    const error = { request_id: 'original', execution_id: 'execution-A', message: 'round failed' };
+    c.receive('execution.error', error);
+    const messages = c.runtime().messages;
+    assert.ok(messages.some(message => message.role === 'system' && message.content.includes(error.message)));
+    c.receive('execution.error', error);
+    assert.equal(c.runtime().messages, messages);
+  } finally {
+    await c.dispose();
+  }
+});
+
+test('late execution.error leaves the current conversation running', async (context) => {
+  const c = await mount(context);
+  try {
+    act(() => c.store.setThinking(c.sid, true));
+    const before = c.runtime();
+    assert.equal(before.activeExecutionId, 'execution-A');
+    assert.equal(before.isProcessing, true);
+    assert.ok(before.currentStreamId);
+    c.receive('execution.error', {
+      request_id: 'old-request', execution_id: 'old-execution', message: 'old round failed',
+    });
+    assert.equal(c.runtime().isProcessing, true);
+    assert.equal(c.runtime().isThinking, true);
+    assert.equal(c.runtime().currentStreamId, before.currentStreamId);
+    assert.equal(c.runtime().activeExecutionId, before.activeExecutionId);
+    assert.equal(c.runtime().messages, before.messages);
+    assert.equal(c.runtime().executionError, before.executionError);
   } finally {
     await c.dispose();
   }
