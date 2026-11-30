@@ -9441,7 +9441,7 @@ class JiuWenSwarmDeepAdapter:
         的同名字段。
 
         注意: 每次都从 ``get_sandbox_endpoint()`` 读最新 sandbox.url/type, 因为
-        ``/sandbox enable`` 会动态写入这两个字段; yuanrong 也会填默认占位 url。
+        ``/sandbox enable`` 会动态写入这两个字段。
 
         副作用: 在 ``self._sys_operation_card`` 保存生成或复用的 SysOperationCard，
         供 ``apply_sandbox_runtime_patch`` 等运行时热更使用。
@@ -9512,7 +9512,7 @@ class JiuWenSwarmDeepAdapter:
           字典让 provider 下次 exec 时读到新值（provider 持 dict 引用）。
         - ``files_changed=True`` 时:
           - jiuwenbox: 调用 ``force_recreate_jiuwenbox_sandbox``
-          - yuanrong: 调用 ``delete_yuanrong_sandbox``，下次 op 懒创建新实例
+          - adx-environment: 调用 ``delete_adx_sandbox``，下次 op 懒创建新实例
 
         Args:
             runtime: ``get_sandbox_runtime()`` 当前完整 runtime。
@@ -9534,21 +9534,21 @@ class JiuWenSwarmDeepAdapter:
             return
 
         sandbox_type = str(getattr(launcher, "sandbox_type", "") or "").strip().lower()
-        if sandbox_type == "yuanrong":
+        if sandbox_type == "adx-environment":
             logger.info(
-                "[JiuWenSwarmDeepAdapter] yuanrong runtime patch "
+                "[JiuWenSwarmDeepAdapter] ADX runtime patch "
                 "(files_changed=%s; policy/exclude ignored)",
                 files_changed,
             )
             if files_changed:
                 try:
-                    from openjiuwen.extensions.sys_operation.sandbox.providers.yuanrong import (
-                        build_yuanrong_shared_scope_key,
-                        delete_yuanrong_sandbox,
+                    from openjiuwen.extensions.sys_operation.sandbox.providers.adx import (
+                        build_adx_shared_scope_key,
+                        delete_adx_sandbox,
                     )
                 except Exception as exc:
                     logger.warning(
-                        "[JiuWenSwarmDeepAdapter] delete_yuanrong_sandbox import "
+                        "[JiuWenSwarmDeepAdapter] delete_adx_sandbox import "
                         "failed: %s",
                         exc,
                     )
@@ -9556,13 +9556,13 @@ class JiuWenSwarmDeepAdapter:
                 try:
                     isolation_key = self._sys_operation_isolation_key(card)
                     shared_key = (
-                        build_yuanrong_shared_scope_key(
+                        build_adx_shared_scope_key(
                             str(launcher.base_url), str(isolation_key)
                         )
                         if isolation_key
                         else None
                     )
-                    deleted = await delete_yuanrong_sandbox(
+                    deleted = await delete_adx_sandbox(
                         shared_key=shared_key,
                         base_url=(
                             str(launcher.base_url)
@@ -9572,13 +9572,13 @@ class JiuWenSwarmDeepAdapter:
                         reason="files_changed",
                     )
                     logger.info(
-                        "[JiuWenSwarmDeepAdapter] yuanrong sandbox deleted for "
+                        "[JiuWenSwarmDeepAdapter] ADX environment deleted for "
                         "recreate: %s",
                         deleted,
                     )
                 except Exception as exc:
                     logger.warning(
-                        "[JiuWenSwarmDeepAdapter] delete_yuanrong_sandbox failed: %s",
+                        "[JiuWenSwarmDeepAdapter] delete_adx_sandbox failed: %s",
                         exc,
                     )
             return
@@ -10002,6 +10002,25 @@ class JiuWenSwarmDeepAdapter:
             logger.warning("[JiuWenSwarmDeepAdapter] SkillUseRail create failed: %s", exc)
             skill_rail = None
         return skill_rail
+
+    def _skill_read_roots(self) -> list[str]:
+        """The folders the skill rail lists now; the permission rail lets the agent read them."""
+        skill_rail = getattr(self, "_skill_rail", None)
+        roots = getattr(skill_rail, "skills_dir", None) if skill_rail is not None else None
+        if isinstance(roots, (str, Path)):
+            return [str(roots)]
+        return [str(root) for root in roots or ()]
+
+    def _bind_skill_read_roots(self) -> None:
+        rail = getattr(self, "_permission_rail", None)
+        bind = getattr(rail, "set_skill_read_roots", None)
+        if callable(bind):
+            bind(self._skill_read_roots)
+        elif rail is not None:
+            logger.debug(
+                "[permissions] %s takes no skill read roots; skill reads keep the path guard's question",
+                type(rail).__name__,
+            )
 
     def _skill_scan_dirs(self) -> list[str]:
         """Skill scan roots: agent skills dir + project-level skill dirs + this
@@ -11706,6 +11725,7 @@ class JiuWenSwarmDeepAdapter:
             ))
 
         rails = self._instantiate_rails(rail_infos, config_base)
+        self._bind_skill_read_roots()
         if group is not None:
             if group["_stream_event_rail"] is None or group["_permission_rail"] is None:
                 raise RuntimeError("required_agent_rail_missing:smart_permission")
@@ -12017,6 +12037,7 @@ class JiuWenSwarmDeepAdapter:
                 channel_id=getattr(self, "_channel_id", ""),
             )
             if self._permission_rail is not None:
+                self._bind_skill_read_roots()
                 logger.info("[JiuWenSwarmDeepAdapter] _permission_rail newly created on hot-reload")
 
     def _uses_smart_permission_lifecycle(self, config_base: dict[str, Any]) -> bool:
@@ -12538,6 +12559,7 @@ class JiuWenSwarmDeepAdapter:
         if self._memory_forbidden_rail is not None:
             rails_list.append(self._memory_forbidden_rail)
         if not self._permission_state.permission_update_in_progress and self._permission_rail is not None:
+            self._bind_skill_read_roots()
             rails_list.append(self._permission_rail)
         if self._heartbeat_rail is not None:
             rails_list.append(self._heartbeat_rail)
