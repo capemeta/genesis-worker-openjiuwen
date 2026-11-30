@@ -1,5 +1,5 @@
 > **项目说明**：**Genesis Worker OpenJiuwen** 是基于 [openJiuwen-ai/jiuwenswarm](https://github.com/openJiuwen-ai/jiuwenswarm)（Apache-2.0）Fork 并长期独立演进的衍生项目。
-> 协作与分支规范见：[Git 协作与官方同步指南](docs/zh/GIT_WORKFLOW.md)。
+> 协作与分支规范见：[Git 协作与官方同步指南](docs/worker/Git协作与官方同步指南_2026-11-30.md)。
 
 ---
 
