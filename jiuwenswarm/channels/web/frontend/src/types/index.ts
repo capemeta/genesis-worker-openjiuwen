@@ -181,10 +181,23 @@ export interface ModelEntry {
   is_agentos?: boolean;
   /** RSI 模型目录中的免费模型标识；仅用于前端展示分组。 */
   is_free?: boolean;
-  /** 模型来源。登录后自动获得的模型为 "huawei-maas-login"；用户自配的不带此字段。 */
+  /** 模型来源。登录后自动获得的模型为 "huawei-maas-login"；企业托管模型为 "genesis-platform"；用户自配的不带此字段。 */
   source?: string;
   /** 登录来源的模型是只读的：改了也不会写进 config.yaml（服务端会过滤）。 */
   read_only?: boolean;
+  /** 启元平台模型的只读元信息（厂商、作用域、能力、上下文窗口等）。 */
+  genesis_meta?: {
+    gateway_model_id?: string;
+    provider_code?: string;
+    provider_name?: string;
+    resource_scope?: 'tenant' | 'user';
+    is_org_default?: boolean;
+    is_personal_default?: boolean;
+    supports_stream?: boolean;
+    supports_tools?: boolean;
+    context_window?: number | null;
+    tenant_name?: string;
+  };
 }
 
 export type ModelRoute = {

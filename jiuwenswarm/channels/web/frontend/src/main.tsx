@@ -19,8 +19,10 @@ import { installDesktopLocalFilesBridge } from './features/workspace/localFilePi
 import { applySavedAppearancePreferences } from './features/settings/modules/appearance/appearancePreferences';
 import './styles/foundation.css'
 import './styles/themes/default/light.css'
+import './styles/themes/genesis/light.css'
 import './index.css'
 import './features/a2ui/a2ui.css'
+import './styles/themes/genesis/overrides.css'
 import { PresentationWindow } from './features/webui/presentation/PresentationWindow.tsx';
 
 // Durable desktop drop bridge — must exist before ChatPanel mounts / effect cleanup.

@@ -1,11 +1,15 @@
-import { ChevronDown, Send, ShieldUser, Square } from 'lucide-react';
+import { ChevronDown, FolderKanban, Send, ShieldUser, Square } from 'lucide-react';
 import { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
+import { LibraryPickerModal } from '../../../genesis/library/LibraryPickerModal';
+import { tLib } from '../../../genesis/library/i18n';
 import { useAdaptiveTooltip } from '../../../hooks/useAdaptiveTooltip';
 import { type JiuwenMateModelCatalog } from '../jiuwenmateApi';
 import { ColleagueModelPicker } from './ColleagueModelPicker';
 
 interface ConversationComposerProps {
+  colleagueId?: string;
   value: string;
   onChange: (value: string) => void;
   /** Without it the composer only edits text and cannot send. */
@@ -32,6 +36,7 @@ interface ConversationComposerProps {
 }
 
 export function ConversationComposer({
+  colleagueId,
   value,
   onChange,
   onSend,
@@ -48,8 +53,9 @@ export function ConversationComposer({
   onPermissionProfileChange,
   permissionProfileSaving = false,
 }: ConversationComposerProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [permissionMenuOpen, setPermissionMenuOpen] = useState(false);
+  const [libraryPickerOpen, setLibraryPickerOpen] = useState(false);
   const { tooltip: sendTooltip, handlers: sendTooltipHandlers } = useAdaptiveTooltip();
   const canSend = Boolean(onSend) && !sending && value.trim().length > 0;
   return (
@@ -120,6 +126,17 @@ export function ConversationComposer({
               </div>
             ) : null}
           </div>
+          {colleagueId ? (
+            <button
+              type="button"
+              className="jiuwenmate-composer__mode"
+              onClick={() => setLibraryPickerOpen(true)}
+              data-testid="jiuwenmate-composer-library-trigger"
+            >
+              <FolderKanban size={15} strokeWidth={1.8} aria-hidden />
+              <span>{tLib('pickLibraryForEmployee', i18n.language)}</span>
+            </button>
+          ) : null}
         </div>
         <span className="jiuwenmate-composer__right">
           <ColleagueModelPicker
@@ -160,6 +177,20 @@ export function ConversationComposer({
           {sendTooltip}
         </span>
       </div>
+      {colleagueId && libraryPickerOpen
+        ? createPortal(
+            <LibraryPickerModal
+              open={libraryPickerOpen}
+              colleagueId={colleagueId}
+              onClose={() => setLibraryPickerOpen(false)}
+              onConfirmColleaguePrompt={(promptText) => {
+                const sep = value.trim() ? '\n\n' : '';
+                onChange(`${value}${sep}${promptText}`);
+              }}
+            />,
+            document.body,
+          )
+        : null}
     </div>
   );
 }

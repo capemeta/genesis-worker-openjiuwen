@@ -57,6 +57,7 @@ generated: true
 | [jiuwenswarm/channels/web/frontend/src/features/settings](#module-jiuwenswarm-channels-web-frontend-src-features-settings) |
 | [jiuwenswarm/channels/web/frontend/src/features/settings/modules/models](#module-jiuwenswarm-channels-web-frontend-src-features-settings-modules-models) |
 | [jiuwenswarm/channels/web/frontend/src/features/trajectory](#module-jiuwenswarm-channels-web-frontend-src-features-trajectory) |
+| [jiuwenswarm/channels/web/frontend/src/genesis](#module-jiuwenswarm-channels-web-frontend-src-genesis) |
 | [jiuwenswarm/common](#module-jiuwenswarm-common) |
 | [jiuwenswarm/common/config_panel](#module-jiuwenswarm-common-config_panel) |
 | [jiuwenswarm/common/e2a](#module-jiuwenswarm-common-e2a) |
@@ -72,6 +73,8 @@ generated: true
 | [jiuwenswarm/extensions_v2](#module-jiuwenswarm-extensions_v2) |
 | [jiuwenswarm/extensions_v2/webui](#module-jiuwenswarm-extensions_v2-webui) |
 | [jiuwenswarm/gateway/channel_manager/web](#module-jiuwenswarm-gateway-channel_manager-web) |
+| [jiuwenswarm/genesis_auth](#module-jiuwenswarm-genesis_auth) |
+| [jiuwenswarm/genesis_models](#module-jiuwenswarm-genesis_models) |
 | [jiuwenswarm/instance_manager](#module-jiuwenswarm-instance_manager) |
 | [jiuwenswarm/observability](#module-jiuwenswarm-observability) |
 | [jiuwenswarm/resources](#module-jiuwenswarm-resources) |
@@ -594,6 +597,14 @@ generated: true
 | [F_20261112_1120_goal-assessment-view](features/F_20261112_1120_goal-assessment-view.md) | F | Goal 评估轨迹独立展示与回放隔离 | alan_cheng | agent-core:D-20261112-1120-goal-assessment-isolation（非本仓或待定位） |
 | [S_01_goal-assessment-trajectory](specs/jiuwenswarm/observability/S_01_goal-assessment-trajectory.md) | S | Goal 评估轨迹的宿主投影契约 | alan_cheng | — |
 
+<a id="module-jiuwenswarm-channels-web-frontend-src-genesis"></a>
+
+## jiuwenswarm/channels/web/frontend/src/genesis
+
+| ID / 文档 | 类型 | 标题 | 作者 | 关联 D |
+|---|---|---|---|---|
+| [B_20261203_0351_desktop-auth-session-order](bugfix/jiuwenswarm/genesis_auth/B_20261203_0351_desktop-auth-session-order.md) | B | Worker 桌面认证会话的刷新与退出顺序 | caoshouling | 无独立 D：经确认的现有桌面 OIDC 会话链路修复，沿用本仓 Worker 与 Platform 能力接入设计的桌面认证边界。 |
+
 <a id="module-jiuwenswarm-common"></a>
 
 ## jiuwenswarm/common
@@ -772,6 +783,22 @@ generated: true
 |---|---|---|---|---|
 | [SDD-0025](designs/proposals/SDD-0025-trajectory-session-store-and-serving/design.md) | D | 轨迹数据面：会话级 SQLite 存储、实时变更提示与读取 API | @alan_cheng | — |
 | [B_20261127_1021_rea-offline-cancel-recovery](bugfix/jiuwenswarm/channels/web/B_20261127_1021_rea-offline-cancel-recovery.md) | B | REA 断网取消后卡死且重装不可恢复 | zhongxiaotian | 无独立 D：修复现有 REA 安装作业的前端恢复语义，不改变后端安装协议或状态机。 |
+
+<a id="module-jiuwenswarm-genesis_auth"></a>
+
+## jiuwenswarm/genesis_auth
+
+| ID / 文档 | 类型 | 标题 | 作者 | 关联 D |
+|---|---|---|---|---|
+| [B_20261203_0351_desktop-auth-session-order](bugfix/jiuwenswarm/genesis_auth/B_20261203_0351_desktop-auth-session-order.md) | B | Worker 桌面认证会话的刷新与退出顺序 | caoshouling | 无独立 D：经确认的现有桌面 OIDC 会话链路修复，沿用本仓 Worker 与 Platform 能力接入设计的桌面认证边界。 |
+
+<a id="module-jiuwenswarm-genesis_models"></a>
+
+## jiuwenswarm/genesis_models
+
+| ID / 文档 | 类型 | 标题 | 作者 | 关联 D |
+|---|---|---|---|---|
+| [B_20261203_0351_desktop-auth-session-order](bugfix/jiuwenswarm/genesis_auth/B_20261203_0351_desktop-auth-session-order.md) | B | Worker 桌面认证会话的刷新与退出顺序 | caoshouling | 无独立 D：经确认的现有桌面 OIDC 会话链路修复，沿用本仓 Worker 与 Platform 能力接入设计的桌面认证边界。 |
 
 <a id="module-jiuwenswarm-instance_manager"></a>
 

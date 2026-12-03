@@ -8,8 +8,11 @@ import type { WebUIAppearanceParts, WebUIIdentity } from '../appearance/appearan
 import { readIdentityRecord, type AppearancePreparation } from '../appearance/preparation.ts';
 import { useOptionalWebUIAppContext } from './WebUIProvider.tsx';
 
-export const DEFAULT_BRAND_NAME = 'WorkSwarm';
-export const DEFAULT_BRAND_LOGO = '/logo.svg';
+import { GENESIS_APP_TITLE, GENESIS_FAVICON_URL, GENESIS_LOGO_URL } from '../../../genesis/brandConfig.ts';
+
+export const DEFAULT_BRAND_NAME = GENESIS_APP_TITLE;
+export const DEFAULT_BRAND_LOGO = GENESIS_LOGO_URL;
+export const DEFAULT_BRAND_FAVICON = GENESIS_FAVICON_URL;
 
 /** Provided by the startup gate, which owns the appearance preparation. */
 export const AppearanceBrandContext = createContext<AppearancePreparation | null>(null);

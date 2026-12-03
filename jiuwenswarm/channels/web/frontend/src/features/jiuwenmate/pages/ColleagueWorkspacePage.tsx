@@ -31,6 +31,7 @@ import type { GroupDirectory } from '../../groupChat/useGroupDirectory';
 import { mergeChatEntries } from '../chatEntries';
 import { ColleagueAvatar } from '../components/ColleagueAvatar';
 import { ConversationComposer } from '../components/ConversationComposer';
+import { registerJiuwenMateComposerConsumer } from '../../../genesis/library/libraryChatBridge';
 import { GroupSharingInbox } from '../components/GroupSharingInbox';
 import { MAX_STARTER_PROMPTS } from '../components/StarterPromptsEditor';
 import { SHARING_CONVERSATION_ID } from '../groupSharingApi';
@@ -320,6 +321,11 @@ export function ColleagueWorkspacePage({
   );
 
   const [draft, setDraft] = useState('');
+  useEffect(() => {
+    return registerJiuwenMateComposerConsumer((promptText) => {
+      setDraft((prev) => (prev.trim() ? `${prev}\n\n${promptText}` : promptText));
+    });
+  }, []);
   // A conversation id not used yet; it becomes a listed conversation when its first message is sent.
   const [freshId, setFreshId] = useState(newId);
   const [picked, setPicked] = useState<{ agentId: string; conversationId: string } | null>(null);
@@ -792,6 +798,7 @@ export function ColleagueWorkspacePage({
         </p>
       ) : null}
       <ConversationComposer
+        colleagueId={colleague.id}
         value={draft}
         onChange={setDraft}
         onSend={modelSetupNotice ? undefined : () => void sendDraft()}

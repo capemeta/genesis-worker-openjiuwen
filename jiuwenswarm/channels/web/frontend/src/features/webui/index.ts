@@ -16,6 +16,7 @@ export { WebUIBackgroundHost } from './react/WebUIBackgroundHost.tsx';
 export type { WebUIBackgroundHostProps } from './react/WebUIBackgroundHost.tsx';
 export { WebUIAppearanceHost } from './react/WebUIAppearanceHost.tsx';
 export {
+  DEFAULT_BRAND_FAVICON,
   DEFAULT_BRAND_LOGO,
   DEFAULT_BRAND_NAME,
   useAppearancePart,

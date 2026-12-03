@@ -46,6 +46,7 @@ generated: true
 | [jiuwenswarm/channels/web/frontend/src/features/sessionAssets](#module-jiuwenswarm-channels-web-frontend-src-features-sessionAssets) |
 | [jiuwenswarm/channels/web/frontend/src/features/settings](#module-jiuwenswarm-channels-web-frontend-src-features-settings) |
 | [jiuwenswarm/channels/web/frontend/src/features/settings/modules/models](#module-jiuwenswarm-channels-web-frontend-src-features-settings-modules-models) |
+| [jiuwenswarm/channels/web/frontend/src/genesis](#module-jiuwenswarm-channels-web-frontend-src-genesis) |
 | [jiuwenswarm/common](#module-jiuwenswarm-common) |
 | [jiuwenswarm/common/config_panel](#module-jiuwenswarm-common-config_panel) |
 | [jiuwenswarm/debug_launcher.py](#module-jiuwenswarm-debug_launcher-py) |
@@ -56,6 +57,8 @@ generated: true
 | [jiuwenswarm/extensions_v2](#module-jiuwenswarm-extensions_v2) |
 | [jiuwenswarm/extensions_v2/webui](#module-jiuwenswarm-extensions_v2-webui) |
 | [jiuwenswarm/gateway/channel_manager/web](#module-jiuwenswarm-gateway-channel_manager-web) |
+| [jiuwenswarm/genesis_auth](#module-jiuwenswarm-genesis_auth) |
+| [jiuwenswarm/genesis_models](#module-jiuwenswarm-genesis_models) |
 | [jiuwenswarm/observability](#module-jiuwenswarm-observability) |
 | [jiuwenswarm/resources](#module-jiuwenswarm-resources) |
 | [jiuwenswarm/resources/agent/workspace/skills](#module-jiuwenswarm-resources-agent-workspace-skills) |
@@ -392,6 +395,14 @@ generated: true
 | [B_20261116_1636_custom-model-reasoning-policy](jiuwenswarm/channels/web/frontend/B_20261116_1636_custom-model-reasoning-policy.md) | B | 自定义模型误展示推理配置修复 | lizhiyuan | 无独立 D：用户已确认的既有设置页能力边界收敛；不新增模型发现或跨仓接口，属于局部回归修复。 |
 | [B_20261117_1727_model-output-token-limit](jiuwenswarm/channels/web/frontend/B_20261117_1727_model-output-token-limit.md) | B | 模型单次最大输出配置修复 | lizhiyuan | 无独立 D：用户在本轮会话确认的模型设置范围调整，未形成独立设计文档。 |
 
+<a id="module-jiuwenswarm-channels-web-frontend-src-genesis"></a>
+
+## jiuwenswarm/channels/web/frontend/src/genesis
+
+| ID / 文档 | 类型 | 标题 | 作者 | 关联 D |
+|---|---|---|---|---|
+| [B_20261203_0351_desktop-auth-session-order](jiuwenswarm/genesis_auth/B_20261203_0351_desktop-auth-session-order.md) | B | Worker 桌面认证会话的刷新与退出顺序 | caoshouling | 无独立 D：经确认的现有桌面 OIDC 会话链路修复，沿用本仓 Worker 与 Platform 能力接入设计的桌面认证边界。 |
+
 <a id="module-jiuwenswarm-common"></a>
 
 ## jiuwenswarm/common
@@ -497,6 +508,22 @@ generated: true
 | ID / 文档 | 类型 | 标题 | 作者 | 关联 D |
 |---|---|---|---|---|
 | [B_20261127_1021_rea-offline-cancel-recovery](jiuwenswarm/channels/web/B_20261127_1021_rea-offline-cancel-recovery.md) | B | REA 断网取消后卡死且重装不可恢复 | zhongxiaotian | 无独立 D：修复现有 REA 安装作业的前端恢复语义，不改变后端安装协议或状态机。 |
+
+<a id="module-jiuwenswarm-genesis_auth"></a>
+
+## jiuwenswarm/genesis_auth
+
+| ID / 文档 | 类型 | 标题 | 作者 | 关联 D |
+|---|---|---|---|---|
+| [B_20261203_0351_desktop-auth-session-order](jiuwenswarm/genesis_auth/B_20261203_0351_desktop-auth-session-order.md) | B | Worker 桌面认证会话的刷新与退出顺序 | caoshouling | 无独立 D：经确认的现有桌面 OIDC 会话链路修复，沿用本仓 Worker 与 Platform 能力接入设计的桌面认证边界。 |
+
+<a id="module-jiuwenswarm-genesis_models"></a>
+
+## jiuwenswarm/genesis_models
+
+| ID / 文档 | 类型 | 标题 | 作者 | 关联 D |
+|---|---|---|---|---|
+| [B_20261203_0351_desktop-auth-session-order](jiuwenswarm/genesis_auth/B_20261203_0351_desktop-auth-session-order.md) | B | Worker 桌面认证会话的刷新与退出顺序 | caoshouling | 无独立 D：经确认的现有桌面 OIDC 会话链路修复，沿用本仓 Worker 与 Platform 能力接入设计的桌面认证边界。 |
 
 <a id="module-jiuwenswarm-observability"></a>
 

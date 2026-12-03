@@ -1021,6 +1021,7 @@
       "topicModelProtocol": "Topic recommendations require an OpenAI-compatible model.",
       "topicModelDelete": "Delete the topic recommendation model configuration and turn off topic recommendations.",
       "display": "Display",
+      "developer": "Developer",
       "preferences": "Interface and connection",
       "language": "Language",
       "languageDescription": "Set the display language for the application interface.",
@@ -1407,6 +1408,10 @@
       "preferred_language": {
         "title": "Language",
         "description": "Set the display language for the application interface."
+      },
+      "developer_mode_enabled": {
+        "title": "Developer mode",
+        "description": "Off by default. Advanced tools toggle for developers and power users. When enabled, shows the \"More\" menu in the left sidebar with: (1) Reverse Engineering (analyze and reverse-engineer target project architectures); (2) RSI (autonomous agent evaluation and continuous evolution, including Harness and artifact optimization). Turn off to hide the \"More\" menu and keep the sidebar clean. Saved locally on this device."
       },
       "max_context_size_mb": {
         "title": "Knowledge capacity (MB)",
@@ -2431,6 +2436,91 @@
   "artifacts": {
     "title": "Artifacts",
     "tab": "Artifacts",
+    "office": {
+      "backToList": "Back to artifact list",
+      "refine": "Refine",
+      "refineTooltip": "Refine this deliverable directly",
+      "refinePlaceholder": "Describe the edit, e.g. tighten slide 3 or add a summary chart",
+      "sendRefine": "Apply edit",
+      "insertToComposer": "Insert refinement prompt into chat composer",
+      "insertToComposerShort": "To composer",
+      "openLocally": "Open with default app",
+      "openFolder": "Show in folder",
+      "fullscreen": "Expand preview",
+      "exitFullscreen": "Exit expanded preview",
+      "moreActions": "More actions",
+      "refreshPreview": "Refresh preview",
+      "copyPath": "Copy file path",
+      "copyContent": "Copy text content",
+      "prevArtifact": "Previous artifact",
+      "nextArtifact": "Next artifact",
+      "openedLocally": "Opened “{{name}}” in default app",
+      "openBlockedExecutable": "Executable files cannot be launched directly from preview.",
+      "openLocalFailed": "Could not open the file locally. Download it or reveal its folder instead.",
+      "revealFailed": "Could not reveal the file in your file manager.",
+      "pathCopied": "File path copied",
+      "contentCopied": "Content copied",
+      "copyContentFailed": "Could not copy content. Please try again.",
+      "previewRefreshed": "Preview refreshed",
+      "refinePresets": {
+        "pptConcise": {
+          "label": "Tighten slide copy",
+          "instruction": "Reduce text density on every slide into crisp executive bullets while keeping key data and chart structure"
+        },
+        "pptVisual": {
+          "label": "Polish executive layout",
+          "instruction": "Unify color palette, visual hierarchy, whitespace, and alignment across all slides for a sharper deck"
+        },
+        "pptSummary": {
+          "label": "Add executive summary",
+          "instruction": "Add a one-page executive summary slide covering key takeaways and next steps"
+        },
+        "xlsxSummary": {
+          "label": "Add summary sheet",
+          "instruction": "Add an overview summary worksheet using dynamic Excel formulas for totals, shares, and period changes"
+        },
+        "xlsxChart": {
+          "label": "Add visual charts",
+          "instruction": "Create clean bar/line charts for the core KPIs on the summary sheet and polish number formatting"
+        },
+        "xlsxCheck": {
+          "label": "Audit formulas & data",
+          "instruction": "Audit every formula error, blank cell, duplicate row, and inconsistency, fix issues, and add an audit note"
+        },
+        "docxExecutive": {
+          "label": "Add executive summary",
+          "instruction": "Insert a concise one-page executive summary at the top highlighting context, findings, metrics, and actions"
+        },
+        "docxTone": {
+          "label": "Formal business tone",
+          "instruction": "Polish the tone to be crisp, formal, and leadership-ready while preserving all facts and numbers"
+        },
+        "docxLayout": {
+          "label": "Polish layout & tables",
+          "instruction": "Standardize heading numbering, spacing, and table styling for clean reading and printing"
+        },
+        "mdConcise": {
+          "label": "Tighten structure",
+          "instruction": "Cut redundancy and reorganize sections with conclusions first"
+        },
+        "mdExportDocx": {
+          "label": "Export as Word (.docx)",
+          "instruction": "Preserve all sections and tables and format them into a polished deliverable .docx document"
+        },
+        "mdActionItems": {
+          "label": "Extract action items",
+          "instruction": "Add a structured action-item table at the end with Task, Owner, Due Date, and Acceptance Criteria"
+        },
+        "genericPolish": {
+          "label": "Polish structure",
+          "instruction": "Improve overall structure, clarity, and formatting quality"
+        },
+        "genericSummarize": {
+          "label": "Add key takeaways",
+          "instruction": "Add a concise executive takeaway summary at the beginning"
+        }
+      }
+    },
     "count": "{{count}} item(s)",
     "empty": "No artifacts currently",
     "download": "Download",
@@ -2542,7 +2632,7 @@
       "design": "solves every design problem!"
     },
     "welcomeLogoAlt": "WorkSwarm logo",
-    "welcomeBubbleText": "Hi~ I'm your personal desktop smart buddy.",
+    "welcomeBubbleText": "Hi~ Slides, sheets, reports & minutes — leave them to me!",
     "freeModelsCampaign": {
       "title": "Offer",
       "description": "Xiaojiu has prepared limited-time free models for you.",
@@ -4326,6 +4416,7 @@
       "teamskillshub": "TeamSkillsHub",
       "unknown": "Unknown",
       "swarmskillhub": "SwarmSkillHub",
+      "curatedLocal": "Genesis Curated",
       "author": "Author",
       "rating": "Rating",
       "downloads": "Downloads",
@@ -6061,6 +6152,10 @@
     "matchedRule": "Matched rule",
     "titleConfirm": "Confirm action",
     "unavailable": "This option can't be applied to this request",
+    "expand": "Details",
+    "collapse": "Collapse",
+    "copy": "Copy",
+    "copied": "Copied",
     "allowOnce": "Allow once",
     "allowAlways": "Always allow",
     "skip": "Skip",
@@ -8401,6 +8496,152 @@
     },
     "summary": {
       "quotaExpand": "Requested quota {{size}}"
+    }
+  },
+  "officeLaunchpad": {
+    "sectionLabel": "Office quick-start scenarios",
+    "clearScene": "Clear selected scenario",
+    "bracketHint": "Values in [ ] are defaults — edit them or press Enter to send",
+    "pickFolderFailed": "Could not open the folder picker. Please try again.",
+    "scenes": {
+      "ppt": {
+        "chip": "pptx · Slides",
+        "title": "Slides",
+        "placeholder": "Describe your deck topic or drop reference materials to build a presentation…",
+        "examples": {
+          "annual": {
+            "label": "Create a 10-slide 2026 annual review deck",
+            "prompt": "Create a [10]-slide [2026 Annual Business Review] presentation for [leadership], covering highlights, key metrics, lessons learned, and next-year priorities in a clean executive style, and deliver the .pptx file."
+          },
+          "aiTrends": {
+            "label": "Build an AI industry trends analysis deck",
+            "prompt": "Create a [12]-slide deck analyzing [recent AI industry trends], including market sizing, key players, technology shifts, and strategic takeaways, and deliver the .pptx file."
+          },
+          "onboarding": {
+            "label": "Build a new-hire onboarding deck",
+            "prompt": "Create a [10]-slide [New-Hire Onboarding] presentation covering company culture, org structure, core policies, and essential tools in a crisp layout, and deliver the .pptx file."
+          },
+          "fromFile": {
+            "label": "Upload materials to distill into a slide deck",
+            "prompt": "Synthesize my uploaded files into a [10]-slide executive presentation for [leadership] and deliver the .pptx file."
+          }
+        }
+      },
+      "excel": {
+        "chip": "xlsx · Data",
+        "title": "Data",
+        "placeholder": "Drop an Excel / CSV file or describe the workbook & charts you need…",
+        "examples": {
+          "sales": {
+            "label": "Build an H1 regional sales workbook with charts",
+            "prompt": "Generate a sample [H1 2026] [East Region] sales Excel workbook with dynamic summary formulas, monthly trend charts, [Top 10] product rankings, and YoY/MoM comparisons, then deliver the .xlsx file."
+          },
+          "budget": {
+            "label": "Create an annual department budget workbook",
+            "prompt": "Build a [2026] annual budget Excel workbook for [Engineering], with quarterly line items, dynamic roll-up formulas, and budget utilization charts, then deliver the .xlsx file."
+          },
+          "tracker": {
+            "label": "Build a project tracker with overdue highlighting",
+            "prompt": "Create a [quarterly key projects] tracker in Excel with tasks, owners, due dates, status, completion-rate formulas, and conditional formatting that flags overdue items, then deliver the .xlsx file."
+          },
+          "fromFile": {
+            "label": "Upload a spreadsheet to clean, summarize & chart",
+            "prompt": "Analyze my uploaded spreadsheet: clean anomalies, build dynamic summary formulas, and add visual trend charts, then deliver the updated .xlsx file."
+          }
+        }
+      },
+      "word": {
+        "chip": "docx · Docs",
+        "title": "Docs",
+        "placeholder": "Describe the proposal, report, or policy document to draft…",
+        "examples": {
+          "proposal": {
+            "label": "Draft an AI customer-support project proposal",
+            "prompt": "Draft a Word proposal for an [AI Customer Support System] project covering background, goals, architecture, rollout plan, budget, and risks with clean formatting, then deliver the .docx file."
+          },
+          "policy": {
+            "label": "Draft a remote work policy document",
+            "prompt": "Draft a [Company Remote Work Policy] Word document covering scope, approval workflow, attendance, communication norms, and security guidelines, then deliver the .docx file."
+          },
+          "quarterly": {
+            "label": "Write a Q3 executive summary report",
+            "prompt": "Write a [Q3 2026] executive summary report in Word with conclusions first, KPI tables, project highlights, and next-quarter priorities, then deliver the .docx file."
+          },
+          "fromFile": {
+            "label": "Upload notes to turn into a formatted report",
+            "prompt": "Turn my uploaded materials into a polished [project report] Word document with an executive summary, clear heading hierarchy, and clean tables, then deliver the .docx file."
+          }
+        }
+      },
+      "weeklyReport": {
+        "chip": "Weekly · Reports",
+        "title": "Weekly report",
+        "placeholder": "Paste your notes or drop work logs to craft a sharp weekly update…",
+        "examples": {
+          "pmWeekly": {
+            "label": "Write a product manager weekly report",
+            "prompt": "Draft a weekly report for a [Product Manager]: completed [release spec review, core feature launch, and 3 customer interviews]; next week [start loyalty program design and Q4 planning]. Lead with outcomes and deliver a polished document."
+          },
+          "monthlyExec": {
+            "label": "Draft an engineering monthly leadership update",
+            "prompt": "Write a [November] monthly update for [leadership] on behalf of [Engineering], highlighting key deliveries, velocity metrics, blockers, and next month's roadmap, then deliver the document."
+          },
+          "template": {
+            "label": "Generate an executive-ready weekly report template",
+            "prompt": "Generate a reusable [general team] weekly report Word template structured with executive summary, completed wins, in-progress items, risks/asks, and next-week priorities, then deliver the .docx file."
+          },
+          "fromFile": {
+            "label": "Upload work logs to generate this week's report",
+            "prompt": "Turn my uploaded work logs into a structured weekly report for [my manager], highlighting measurable outcomes, blockers, and next-week priorities, then deliver the document."
+          }
+        }
+      },
+      "meetingMinutes": {
+        "chip": "Minutes · Notes",
+        "title": "Minutes",
+        "placeholder": "Paste a transcript or meeting notes to extract decisions & actions…",
+        "examples": {
+          "demo": {
+            "label": "Demo: turn a spec review transcript into minutes",
+            "prompt": "Using a realistic sample [product spec review] transcript, demonstrate generating structured meeting minutes, key decisions, and an owner/due-date action table, then deliver the .docx file."
+          },
+          "template": {
+            "label": "Create a department weekly sync minutes template",
+            "prompt": "Create a standard [department weekly sync] meeting minutes Word template with overview, key decisions, topic summaries, and an owner/due-date action table, then deliver the .docx file."
+          },
+          "kickoff": {
+            "label": "Build a project kickoff checklist & minutes outline",
+            "prompt": "Build a [cross-functional project kickoff] note-taking checklist and minutes outline covering scope, milestones, roles, and risk register, then deliver the .docx file."
+          },
+          "fromFile": {
+            "label": "Upload a transcript to extract decisions & actions",
+            "prompt": "Synthesize my uploaded meeting notes or transcript into structured minutes with key decisions, discussion summary, and an owner/due-date action table, then deliver the .docx file."
+          }
+        }
+      },
+      "batchOrganize": {
+        "chip": "Organize · Files",
+        "title": "Organize files",
+        "placeholder": "Specify a folder & rule — I will show a dry-run preview before moving anything…",
+        "examples": {
+          "downloads": {
+            "label": "Preview organizing my Downloads folder by type & month",
+            "prompt": "Scan my [Downloads] folder in read-only mode and propose a dry-run categorization and renaming plan by [file type and month], waiting for my confirmation before making changes."
+          },
+          "duplicates": {
+            "label": "Find duplicate files and files over 100MB on Desktop",
+            "prompt": "Scan my [Desktop] in read-only mode to find duplicate files and files larger than [100MB], and produce a clear cleanup preview report without moving or deleting anything first."
+          },
+          "invoices": {
+            "label": "Preview renaming invoices as Date_Amount_Vendor",
+            "prompt": "Scan invoice and receipt files in my [Documents] folder in read-only mode, propose a [Date_Amount_Vendor] renaming preview and summary spreadsheet, and wait for my confirmation before executing."
+          },
+          "pickFolder": {
+            "label": "Choose a folder to batch organize (preview first)",
+            "prompt": "Scan {{folder}} in read-only mode first, propose a [category & date] grouping, renaming, and duplicate preview list, and wait for my confirmation before modifying any files."
+          }
+        }
+      }
     }
   }
 }

@@ -115,7 +115,7 @@ async def test_opening_the_page_shows_the_default_colleague(host):
     listed = await host.call(ReqMethod.JIUWENMATE_COLLEAGUE_LIST)
 
     colleague = ensured.payload["colleague"]
-    assert ensured.ok and colleague["name"] == "小九" and colleague["is_default"]
+    assert ensured.ok and colleague["name"] == "小元" and colleague["is_default"]
     assert [item["agent_id"] for item in listed.payload["colleagues"]] == [colleague["agent_id"]]
 
 

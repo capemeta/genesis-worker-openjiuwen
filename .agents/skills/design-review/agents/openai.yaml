@@ -1,0 +1,6 @@
+interface:
+  display_name: "方案审查与修订"
+  short_description: "分层审查并修订方案，突出不过度设计、并发、性能、效率、安全与可靠性"
+  default_prompt: "使用 $design-review 按方案层次审查并修订（最多 5 轮），重点检查不过度设计以及并发、性能、效率、安全与可靠性；验证后做最终全链路推演，未闭环时明确列出剩余问题；若我要求只审查，则不修订材料。"
+policy:
+  allow_implicit_invocation: false

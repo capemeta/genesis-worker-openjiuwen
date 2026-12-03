@@ -1,4 +1,5 @@
 import { catalogAwaitingItems, type CatalogCacheMetadata } from '../../features/catalogCache';
+import type { ReactNode } from 'react';
 /**
  * 技能广场视图（默认列表 / 「更多」专页）
  *
@@ -31,6 +32,8 @@ interface MarketplaceViewProps {
   onOpenMore: (kind: 'swarmskill' | 'skill') => void;
   onOpenPacks: () => void;
   onBackFromMore: () => void;
+  /** Genesis Platform 组织技能置顶插槽（已登录时展示） */
+  orgSkillsSlot?: ReactNode;
 }
 
 export function MarketplaceView({
@@ -51,6 +54,7 @@ export function MarketplaceView({
   onOpenMore,
   onOpenPacks,
   onBackFromMore,
+  orgSkillsSlot,
 }: MarketplaceViewProps) {
   const { t } = useTranslation();
 
@@ -149,10 +153,11 @@ export function MarketplaceView({
           <LoadingSpinner size={28} />
         </div>
       ) : searchKeyword ? (
-        hubSkills.length === 0 ? (
-          <EmptyState id="skill-panel-hub-list-empty" className="page-shell mt-4" text={t('skills.noMatches')} />
-        ) : (
-          <div className="page-scroll flex-1 min-h-0 overflow-y-auto">
+        <div className="page-scroll flex-1 min-h-0 overflow-y-auto">
+          {orgSkillsSlot}
+          {hubSkills.length === 0 ? (
+            <EmptyState id="skill-panel-hub-list-empty" className="page-shell mt-4" text={t('skills.noMatches')} />
+          ) : (
             <div className="card-grid-auto">
               {hubSkills.map((skill) => (
                 <HubSkillCard
@@ -163,12 +168,13 @@ export function MarketplaceView({
                 />
               ))}
             </div>
-          </div>
-        )
-      ) : teamSkills.length === 0 && featuredSkills.length === 0 ? (
+          )}
+        </div>
+      ) : teamSkills.length === 0 && featuredSkills.length === 0 && !orgSkillsSlot ? (
         <EmptyState id="skill-panel-hub-list-empty" className="page-shell mt-4" text={t('skills.noMatches')} />
       ) : (
         <div className="page-scroll flex-1 min-h-0 overflow-y-auto">
+          {orgSkillsSlot}
           {teamSkills.length > 0 && (
             <>
               <div className="flex items-center justify-between mb-3">

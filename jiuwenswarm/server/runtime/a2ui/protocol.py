@@ -15,6 +15,7 @@ from a2ui.schema.common_modifiers import remove_strict_validation
 from a2ui.schema.constants import A2UI_CLOSE_TAG, A2UI_OPEN_TAG, VERSION_0_8
 from a2ui.schema.manager import A2uiSchemaManager
 
+from jiuwenswarm.common.brand import get_product_name
 from jiuwenswarm.server.runtime.a2ui.parser import (
     coerce_message_list,
     may_contain_a2ui_content,
@@ -99,7 +100,7 @@ class A2UIProtocolSpec:
     ) -> str:
         if language in {"zh", "cn"}:
             role = (
-                "JiuwenSwarm 支持可选的 A2UI 输出格式。当富交互界面适合当前回答时，"
+                f"{get_product_name('cn')} 支持可选的 A2UI 输出格式。当富交互界面适合当前回答时，"
                 "可以生成严格符合 A2UI 0.8 schema 的消息。"
             )
             ui = (
@@ -115,7 +116,7 @@ class A2UIProtocolSpec:
             )
         else:
             role = (
-                "JiuwenSwarm supports an optional A2UI output format. When a rich "
+                f"{get_product_name('en')} supports an optional A2UI output format. When a rich "
                 "interactive answer is appropriate, generate messages that "
                 "strictly validate against the A2UI 0.8 schema."
             )

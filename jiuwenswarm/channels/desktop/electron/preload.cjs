@@ -75,6 +75,8 @@ const desktopApi = Object.freeze({
   selectLocalFiles: (allowMultiple, initialDir) => invoke('desktop:select-local-files', allowMultiple, initialDir),
   selectLocalFilePath: (initialPath, title) => invoke('desktop:select-local-file-path', initialPath, title),
   describeLocalFiles: paths => invoke('desktop:describe-local-files', paths),
+  openLocalFile: filePath => invoke('desktop:open-local-file', filePath),
+  showItemInFolder: filePath => invoke('desktop:show-item-in-folder', filePath),
   describeDroppedFiles: files => {
     // File objects cannot cross IPC. Resolve their native paths in the preload.
     const paths = Array.from(files, file => webUtils.getPathForFile(file));
@@ -160,6 +162,8 @@ contextBridge.exposeInMainWorld('pywebview', {
     select_local_files: desktopApi.selectLocalFiles,
     select_local_file_path: desktopApi.selectLocalFilePath,
     describe_local_files: desktopApi.describeLocalFiles,
+    open_local_file: desktopApi.openLocalFile,
+    show_item_in_folder: desktopApi.showItemInFolder,
     get_clipboard_files: desktopApi.getClipboardFiles,
     paste_clipboard: desktopApi.pasteClipboard,
   },

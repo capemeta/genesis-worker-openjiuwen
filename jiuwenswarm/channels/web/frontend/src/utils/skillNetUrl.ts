@@ -112,6 +112,13 @@ export function resolveMarketplaceInstalledLocalName(
       const origin = local.origin?.trim();
       if (origin && normalizeSkillNetUrl(origin) === url) return local.name;
     }
+  } else if (source === "curated_local") {
+    const curatedOrigin = normalizeSkillNetUrl(`curated-local:${identifier}`);
+    for (const local of localSkills) {
+      const origin = local.origin?.trim();
+      if (origin && normalizeSkillNetUrl(origin) === curatedOrigin) return local.name;
+      if (local.name === identifier || local.name === skill.name) return local.name;
+    }
   }
 
   if (installedNames?.has(skill.name)) return skill.name;

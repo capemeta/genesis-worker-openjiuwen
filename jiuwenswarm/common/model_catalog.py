@@ -135,8 +135,8 @@ class ModelCatalog:
 
     def list_public_models(self) -> list[dict[str, Any]]:
         result = []
-        for source in ("defaults", "agentos"):
-            for entry in self.snapshot[source]:
+        for source, key in (("defaults", "defaults"), ("agentos", "agentos"), ("genesis-platform", "genesis")):
+            for entry in self.snapshot.get(key) or []:
                 if isinstance(entry, dict) and entry.get("model_id"):
                     result.append(self._safe_model(entry, source))
         return result
@@ -145,17 +145,23 @@ class ModelCatalog:
         """Return model details, optionally including a user-configured API key.
 
         Updates are merge-based, so omitted write-only fields remain unchanged.
-        AgentOS models are intentionally exposed as read-only catalog entries.
+        AgentOS and Genesis enterprise models are intentionally exposed as read-only catalog entries.
         Editing may include the decrypted API key of a user-configured model.
         """
         from jiuwenswarm.common.auth.model_catalog import is_login_model
+        from jiuwenswarm.genesis_models.catalog import is_genesis_model_entry
 
         hit = self.get_model(model_id)
         entry = deepcopy(hit["entry"])
         model_config = entry.get("model_config_obj")
         if isinstance(model_config, dict) and isinstance(model_config.get("reasoning_level"), bool):
             model_config["reasoning_level"] = "on" if model_config["reasoning_level"] else "off"
-        expose_api_key = include_api_key and hit["source"] == "defaults" and not is_login_model(entry)
+        expose_api_key = (
+            include_api_key
+            and hit["source"] == "defaults"
+            and not is_login_model(entry)
+            and not is_genesis_model_entry(entry)
+        )
         client = entry.get("model_client_config") or {}
         # The edit dialog requires these strings even for an empty YAML model.
         # Normalize only the response; retain the original persisted values.
@@ -188,7 +194,7 @@ class ModelCatalog:
                 write_only_fields.append("model_client_config.custom_headers")
         entry["source"] = hit["source"]
         entry["is_agentos"] = hit["source"] == "agentos"
-        entry["read_only"] = hit["source"] == "agentos"
+        entry["read_only"] = hit["source"] in {"agentos", "genesis-platform"} or is_genesis_model_entry(entry)
         entry["write_only_fields"] = write_only_fields
         return entry
 

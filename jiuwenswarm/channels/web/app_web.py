@@ -3249,10 +3249,40 @@ class _SpaStaticHandler(SimpleHTTPRequestHandler):
         )
         self._write_json(status, payload)
 
+    def _dispatch_genesis_library(self, parsed: ParseResult | None = None) -> bool:
+        """Delegate /api/genesis/library/* requests to the standalone genesis_library package."""
+        target = parsed if parsed is not None else urlparse(self.path)
+        if not target.path.startswith("/api/genesis/library"):
+            return False
+        from jiuwenswarm.genesis_library.router import dispatch_genesis_library_request
+
+        return dispatch_genesis_library_request(self, target)
+
+    def _dispatch_genesis_auth(self, parsed: ParseResult | None = None) -> bool:
+        """Delegate /api/genesis/auth/*, /api/genesis/models/*, and /api/genesis/model-proxy/*."""
+        target = parsed if parsed is not None else urlparse(self.path)
+        if target.path.startswith("/api/genesis/auth"):
+            from jiuwenswarm.genesis_auth.router import dispatch_genesis_auth_request
+
+            return dispatch_genesis_auth_request(self, target)
+        if target.path.startswith(("/api/genesis/models", "/api/genesis/model-proxy")):
+            from jiuwenswarm.genesis_models.router import dispatch_genesis_models_request
+
+            return dispatch_genesis_models_request(self, target)
+        if target.path.startswith("/api/genesis/skills"):
+            from jiuwenswarm.genesis_skills.router import dispatch_genesis_skills_request
+
+            return dispatch_genesis_skills_request(self, target)
+        return False
+
     def do_GET(self) -> None:  # noqa: N802
         if self._dispatch_enterprise():
             return
         parsed = urlparse(self.path)
+        if self._dispatch_genesis_library(parsed):
+            return
+        if self._dispatch_genesis_auth(parsed):
+            return
         if self._dispatch_system_plugin_recovery(parsed):
             return
         if self._dispatch_office_addins(parsed):
@@ -3304,6 +3334,10 @@ class _SpaStaticHandler(SimpleHTTPRequestHandler):
         if self._dispatch_enterprise():
             return
         parsed = urlparse(self.path)
+        if self._dispatch_genesis_library(parsed):
+            return
+        if self._dispatch_genesis_auth(parsed):
+            return
         if self._dispatch_system_plugin_recovery(parsed):
             return
         if self._dispatch_office_addins(parsed):
@@ -3354,6 +3388,8 @@ class _SpaStaticHandler(SimpleHTTPRequestHandler):
     def do_PUT(self) -> None:  # noqa: N802
         if self._dispatch_enterprise():
             return
+        if self._dispatch_genesis_auth():
+            return
         if self._dispatch_proxy():
             return
         self.send_error(405, "method not allowed")
@@ -3361,12 +3397,16 @@ class _SpaStaticHandler(SimpleHTTPRequestHandler):
     def do_PATCH(self) -> None:  # noqa: N802
         if self._dispatch_enterprise():
             return
+        if self._dispatch_genesis_library():
+            return
         if self._dispatch_proxy():
             return
         self.send_error(405, "method not allowed")
 
     def do_DELETE(self) -> None:  # noqa: N802
         if self._dispatch_enterprise():
+            return
+        if self._dispatch_genesis_library():
             return
         if self._dispatch_proxy():
             return
@@ -3818,6 +3858,13 @@ def main() -> None:
         daemon=True,
     ).start()
     server = ThreadingHTTPServer((args.host, args.port), handler)
+    try:
+        from jiuwenswarm.genesis_models.proxy_state import register_local_proxy
+
+        actual_port = server.server_address[1]
+        register_local_proxy(args.host, actual_port)
+    except Exception:
+        pass
     office_listener = None
     # The add-ins change this machine, so only a server that is this machine's alone offers them: the desktop's, or
     # one that listens on the loopback only (jiuwenswarm-start and jiuwenswarm-web by default; a deployment for

@@ -23,7 +23,16 @@ import {
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import { AtSign, ChevronRight, CircleX, Infinity as InfinityIcon, ListChecks, Loader2, Lock, Mic, Pencil, Plus, Rocket, Settings, Square, SquarePlay, Workflow, X } from 'lucide-react';
+import { AtSign, ChevronRight, CircleX, FolderKanban, Infinity as InfinityIcon, ListChecks, Loader2, Lock, Mic, Pencil, Plus, Rocket, Settings, Square, SquarePlay, Workflow, X } from 'lucide-react';
+import { LibraryPickerModal } from '../../genesis/library/LibraryPickerModal';
+import { tLib } from '../../genesis/library/i18n';
+import { registerLibraryComposerConsumer } from '../../genesis/library/libraryChatBridge';
+import { registerOfficeDraftHandler } from '../../genesis/office/officeChatBridge';
+import {
+  getOfficeSceneById,
+  stripOfficeTemplateBrackets,
+  type OfficeSceneId,
+} from '../../genesis/office/officeScenes';
 
 // import { stopAllTts } from '../../utils';
 import {
@@ -401,6 +410,8 @@ interface InputAreaProps {
    * 真的空闲，空闲才会真正发送，不会重复触发。
    */
   onDrainTaskQueueIfIdle?: (sessionId: string) => void;
+  /** Currently selected office launchpad scene capsule on the welcome screen (for placeholder hint only). */
+  activeOfficeSceneId?: OfficeSceneId | null;
 }
 
 export type InputAreaHandle = {
@@ -839,10 +850,14 @@ export const InputArea = forwardRef<InputAreaHandle, InputAreaProps>(function In
     onRefreshGoal,
     onClearGoal,
     onDrainTaskQueueIfIdle,
+    activeOfficeSceneId = null,
   },
   ref,
 ) {
   const activeSessionId = useChatStore((s) => s.activeSessionId);
+  const officeExampleSeededRef = useRef(false);
+  const officeSeededSkillRef = useRef<string | null>(null);
+  const activeOfficeScene = useMemo(() => getOfficeSceneById(activeOfficeSceneId), [activeOfficeSceneId]);
   const [speechError, setSpeechError] = useState('');
   const [isModeMenuOpen, setIsModeMenuOpen] = useState(false);
   const [attachments, setAttachments] = useState<AttachmentDraft[]>(() =>
@@ -941,6 +956,7 @@ export const InputArea = forwardRef<InputAreaHandle, InputAreaProps>(function In
   const [slashCatalogLoaded, setSlashCatalogLoaded] = useState(false);
   const [modeMenuAnchor, setModeMenuAnchor] = useState<DOMRect | null>(null);
   const [attachMenuOpen, setAttachMenuOpen] = useState(false);
+  const [libraryPickerOpen, setLibraryPickerOpen] = useState(false);
   const [attachMenuAnchor, setAttachMenuAnchor] = useState<DOMRect | null>(null);
   // 默认下弹（这是本轮"扩展"需求里明确要的方向），但会话有消息、输入框沉到视口底部时，"+"按钮
   // 本身已经贴近视口下边缘，下弹会把整个菜单渲染到可视区域外面、用户点了完全没反应——2026-08-18
@@ -952,7 +968,7 @@ export const InputArea = forwardRef<InputAreaHandle, InputAreaProps>(function In
   const [swarmflowConfigPanelOpen, setSwarmflowConfigPanelOpen] = useState(false);
   const [swarmflowConfigAnchor, setSwarmflowConfigAnchor] = useState<DOMRect | null>(null);
   const inputRef = useRef<HTMLDivElement>(null);
-  const insertSkillChipRef = useRef<(skillName: string) => void>(() => undefined);
+  const insertSkillChipRef = useRef<(skillName: string, textOffset?: number) => void>(() => undefined);
   /** 保存技能插入前的光标位置，用于在光标处插入 chip */
   const savedRangeRef = useRef<Range | null>(null);
   const modeMenuRef = useRef<HTMLDivElement>(null);
@@ -2545,6 +2561,84 @@ export const InputArea = forwardRef<InputAreaHandle, InputAreaProps>(function In
   );
 
   useEffect(() => {
+    return registerLibraryComposerConsumer(({ picks, textToInsert }) => {
+      if (picks.length > 0) {
+        acceptExternalLocalFilePicks(picks);
+      }
+      const trimmed = (textToInsert || '').trim();
+      if (trimmed) {
+        const sid = useChatStore.getState().activeSessionId;
+        const editor = inputRef.current;
+        if (sid && editor) {
+          const current = useChatStore.getState().runtimes[sid]?.inputValue ?? '';
+          const sep = current && !/\s$/.test(current) ? '\n' : '';
+          editor.appendChild(document.createTextNode(`${sep}${trimmed}`));
+          useChatStore.getState().setInputValue(sid, `${current}${sep}${trimmed}`);
+          editor.focus();
+        }
+      }
+    });
+  }, [acceptExternalLocalFilePicks]);
+
+  useEffect(() => {
+    return registerOfficeDraftHandler(
+      ({ text, replace, picks, fromOfficeExample, openAttachmentPicker: shouldOpenPicker, skillName }) => {
+        if (picks && picks.length > 0) {
+          acceptExternalLocalFilePicks(picks);
+        }
+        const nextText = (text || '').trim();
+        const sid = useChatStore.getState().activeSessionId;
+        const editor = inputRef.current;
+        if (sid && editor && nextText) {
+          officeExampleSeededRef.current = Boolean(fromOfficeExample);
+
+          if (replace) {
+            if (officeSeededSkillRef.current) {
+              useSessionStore.getState().removeSelectedSkill(sid, officeSeededSkillRef.current);
+              officeSeededSkillRef.current = null;
+            }
+            editor.innerHTML = '';
+            if (skillName) {
+              editor.appendChild(document.createTextNode(` ${nextText}`));
+              insertSkillChipRef.current(skillName, 0);
+              useSessionStore.getState().addSelectedSkill(sid, skillName);
+              officeSeededSkillRef.current = skillName;
+            } else {
+              editor.appendChild(document.createTextNode(nextText));
+              useChatStore.getState().setInputValue(sid, nextText);
+            }
+          } else {
+            const current = useChatStore.getState().runtimes[sid]?.inputValue ?? '';
+            const sep = current && !/\s$/.test(current) ? '\n' : '';
+            editor.appendChild(document.createTextNode(`${sep}${nextText}`));
+            useChatStore.getState().setInputValue(sid, `${current}${sep}${nextText}`);
+          }
+
+          const focusAtEnd = () => {
+            const el = inputRef.current;
+            if (!el) return;
+            el.focus();
+            const selection = window.getSelection();
+            if (!selection) return;
+            const range = document.createRange();
+            range.selectNodeContents(el);
+            range.collapse(false);
+            selection.removeAllRanges();
+            selection.addRange(range);
+            savedRangeRef.current = range.cloneRange();
+          };
+
+          focusAtEnd();
+          requestAnimationFrame(focusAtEnd);
+        }
+        if (shouldOpenPicker) {
+          void openAttachmentPicker();
+        }
+      },
+    );
+  }, [acceptExternalLocalFilePicks, openAttachmentPicker]);
+
+  useEffect(() => {
     if (!isModeMenuOpen) return;
 
     const handlePointerDown = (event: PointerEvent) => {
@@ -2937,7 +3031,12 @@ export const InputArea = forwardRef<InputAreaHandle, InputAreaProps>(function In
 
     // 用富文本（含 chip 标记）作为发送内容，气泡可交织渲染技能
     const richContent = extractRichContent();
-    const trimmedBase = richContent.trim();
+    const rawTrimmedBase = richContent.trim();
+    const trimmedBase = officeExampleSeededRef.current
+      ? stripOfficeTemplateBrackets(rawTrimmedBase)
+      : rawTrimmedBase;
+    officeExampleSeededRef.current = false;
+    officeSeededSkillRef.current = null;
 
     // 拦截当前模式支持的斜杠命令：控制命令不走 chat.send / 队列 / 中断逻辑。
     // Team 模式下注册命令仍以普通文本发送。
@@ -4585,7 +4684,9 @@ export const InputArea = forwardRef<InputAreaHandle, InputAreaProps>(function In
                             ? t('chat.placeholderProcessingQueue')
                             : isInterruptible
                               ? t('chat.placeholderProcessing')
-                              : t('chat.placeholder')
+                              : activeOfficeScene
+                                ? t(activeOfficeScene.placeholderKey)
+                                : t('chat.placeholder')
               }
               className={cx('chat-input-editor', composerDisabled && 'chat-input-editor--disabled')}
               data-testid="chat-panel-input"
@@ -4687,6 +4788,24 @@ export const InputArea = forwardRef<InputAreaHandle, InputAreaProps>(function In
                               <AttachmentIcon aria-hidden="true" />
                             </span>
                             <span className="chat-mode-select__label">{t('chat.addFile')}</span>
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          className="chat-mode-select__option"
+                          role="menuitem"
+                          data-testid="chat-panel-input-attach-menu-library"
+                          disabled={imageInputDisabled}
+                          onClick={() => {
+                            setAttachMenuOpen(false);
+                            setLibraryPickerOpen(true);
+                          }}
+                        >
+                          <span className="chat-mode-select__option-main">
+                            <span className="chat-mode-select__icon chat-mode-select__icon--asset" aria-hidden="true">
+                              <FolderKanban size={15} strokeWidth={1.8} />
+                            </span>
+                            <span className="chat-mode-select__label">{tLib('pickerEntryLabel', i18n.language)}</span>
                           </span>
                         </button>
                         {!isDesignLanding && (
@@ -6315,6 +6434,17 @@ export const InputArea = forwardRef<InputAreaHandle, InputAreaProps>(function In
           }}
         />
       )}
+      {libraryPickerOpen &&
+        createPortal(
+          <LibraryPickerModal
+            open={libraryPickerOpen}
+            onClose={() => setLibraryPickerOpen(false)}
+            onConfirm={(picks) => {
+              acceptExternalLocalFilePicks(picks);
+            }}
+          />,
+          document.body,
+        )}
     </>
   );
 });

@@ -16,6 +16,10 @@
       {
         "digest": "e32a45f2d17854ed0dd8d90774c1bfd99a35d72167eb31a4c0c497076af07fa9",
         "revision": "4b1b4fcff703578308871a5828d338b90797c05d"
+      },
+      {
+        "digest": "fcc9926dcd57f62c0280f6b4f841c38c25856a952c1662c5e941f14de1cf253b",
+        "revision": "genesis-office-wave1-prev"
       }
     ],
     "skill_display.md": [
@@ -36,6 +40,10 @@
       {
         "digest": "d34e3f20fc5bdcb8e7f758fb1634cfb4223135f8b1dc96a5d9a6976f90bc3385",
         "revision": "4b1b4fcff703578308871a5828d338b90797c05d"
+      },
+      {
+        "digest": "27dd71f64c2c428129a1caf1e818feb536485b9d8ded27d9182976ecd94ef6a1",
+        "revision": "genesis-office-wave1-prev"
       }
     ],
     "references/capabilities/workswarm-app-builder/SKILL.md": [

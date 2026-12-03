@@ -90,9 +90,10 @@ class ModelSelectionResolver:
             model_name=mcc["model_name"],
         )
         defaults.pop("model", None)
+        resolved_source = source if source in {"defaults", "agentos"} else "defaults"
         return ResolvedModel(
             model_id=model_id,
-            source=source,
+            source=resolved_source,
             model_name=mcc.get("model_name", ""),
             provider=mcc.get("client_provider", ""),
             api_base=mcc.get("api_base", ""),

@@ -1,0 +1,6 @@
+interface:
+  display_name: "代码审查与修复"
+  short_description: "审查并修复代码正确性与可靠性，收尾完成全链路审查，预算不足明确提示"
+  default_prompt: "使用 $review-fix-rereview 审查并修复上下文指定的改动、功能或模块（最多 5 轮），验证并复审，收尾时对最终版本做全链路审查；未闭环时明确列出剩余问题、原因与下一步；默认不提交不推送；若我明确要求只审查，则不修改被审查文件。"
+policy:
+  allow_implicit_invocation: false

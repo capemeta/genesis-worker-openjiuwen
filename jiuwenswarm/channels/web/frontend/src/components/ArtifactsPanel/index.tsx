@@ -1,25 +1,21 @@
 import { useMemo } from 'react';
-import { needsGatewayResource, downloadGatewayResource } from '../../features/webui/client/GatewayResources';
-import { Download } from 'lucide-react';
+import { Download, ExternalLink, FolderOpen } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import clsx from 'clsx';
 import { useChatStore } from '../../stores';
-import { executeDesktopSave, type DesktopSaveApiResult } from '../../utils/desktopSave';
 import { FileIcon } from '../FileIcon';
+import { toast } from '../ui/Toast/toastStore';
 import { buildArtifacts, type ArtifactItem } from './artifactCollection';
-import { artifactDownloadUrl } from './filePreviewModel';
 import { openFileInDesktopBrowser } from '../../features/desktopBrowserFile';
+import {
+  canUseLocalFileActions,
+  downloadArtifactFile,
+  openArtifactLocally,
+  revealArtifactInFolder,
+} from '../../genesis/office/localFileActions';
 
 export { fileArtifactId } from './artifactCollection';
 export { ArtifactExpandedPanel } from './ArtifactExpandedPanel';
-
-type DownloadCapableWindow = Window & {
-  pywebview?: {
-    api?: {
-      download_file?: (url: string, filename: string) => DesktopSaveApiResult;
-    };
-  };
-};
 
 export function useSessionArtifacts(): ArtifactItem[] {
   const activeSessionId = useChatStore(s => s.activeSessionId);
@@ -44,29 +40,28 @@ export function ArtifactList({
   const artifacts = useSessionArtifacts();
 
   const handleDownload = async (artifact: ArtifactItem) => {
-    const downloadUrl = artifactDownloadUrl(artifact);
-    if (!downloadUrl) return;
-    if (needsGatewayResource(downloadUrl)) {
-      try { await downloadGatewayResource(downloadUrl, artifact.name || 'download'); }
-      catch { window.alert(t('artifacts.downloadFailed', { name: artifact.name })); }
-      return;
+    const outcome = await downloadArtifactFile(artifact);
+    if (outcome === 'failed') {
+      window.alert(t('artifacts.downloadFailed', { name: artifact.name }));
     }
+  };
 
-    const pywebviewApi = (window as DownloadCapableWindow).pywebview?.api;
-    if (pywebviewApi?.download_file) {
-      const outcome = await executeDesktopSave(() => pywebviewApi.download_file!(downloadUrl, artifact.name || 'download'));
-      if (outcome === 'failed') {
-        window.alert(t('artifacts.downloadFailed', { name: artifact.name }));
-      }
-      return;
+  const handleOpenLocal = async (artifact: ArtifactItem) => {
+    const result = await openArtifactLocally(artifact);
+    if (result.ok) {
+      toast.open({ content: t('artifacts.office.openedLocally', { name: artifact.name }), variant: 'success' });
+    } else if (result.error === 'executable_blocked') {
+      toast.open({ content: t('artifacts.office.openBlockedExecutable'), variant: 'warning' });
+    } else {
+      toast.open({ content: t('artifacts.office.openLocalFailed'), variant: 'error' });
     }
+  };
 
-    const link = document.createElement('a');
-    link.href = downloadUrl;
-    link.download = artifact.name || '';
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+  const handleRevealInFolder = async (artifact: ArtifactItem) => {
+    const result = await revealArtifactInFolder(artifact);
+    if (!result.ok) {
+      toast.open({ content: t('artifacts.office.revealFailed'), variant: 'error' });
+    }
   };
 
   return (
@@ -78,6 +73,7 @@ export function ArtifactList({
       ) : (
         <div className="space-y-2" data-testid="artifact-list-items">
           {artifacts.map(artifact => {
+            const localCapable = canUseLocalFileActions(artifact);
             return (
               <div
                 key={artifact.id}
@@ -102,20 +98,52 @@ export function ArtifactList({
                 <span className="min-w-0 flex-1 truncate" data-testid="artifact-list-item-name">
                   {artifact.name}
                 </span>
-                <button
-                  type="button"
-                  className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-text-muted opacity-0 group-hover:opacity-100 hover:bg-secondary hover:text-text disabled:cursor-not-allowed disabled:opacity-40"
-                  title={t('artifacts.download')}
-                  aria-label={t('artifacts.download')}
-                  data-testid="artifact-list-item-download"
-                  disabled={!artifact.downloadUrl && !artifact.path}
-                  onClick={e => {
-                    e.stopPropagation();
-                    void handleDownload(artifact);
-                  }}
-                >
-                  <Download size={14} />
-                </button>
+                <div className="flex shrink-0 items-center gap-0.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100">
+                  {localCapable && (
+                    <>
+                      <button
+                        type="button"
+                        className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-text-muted hover:bg-secondary hover:text-text"
+                        title={t('artifacts.office.openLocally')}
+                        aria-label={t('artifacts.office.openLocally')}
+                        data-testid="artifact-list-item-open-local"
+                        onClick={e => {
+                          e.stopPropagation();
+                          void handleOpenLocal(artifact);
+                        }}
+                      >
+                        <ExternalLink size={13} />
+                      </button>
+                      <button
+                        type="button"
+                        className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-text-muted hover:bg-secondary hover:text-text"
+                        title={t('artifacts.office.openFolder')}
+                        aria-label={t('artifacts.office.openFolder')}
+                        data-testid="artifact-list-item-reveal"
+                        onClick={e => {
+                          e.stopPropagation();
+                          void handleRevealInFolder(artifact);
+                        }}
+                      >
+                        <FolderOpen size={13} />
+                      </button>
+                    </>
+                  )}
+                  <button
+                    type="button"
+                    className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-text-muted hover:bg-secondary hover:text-text disabled:cursor-not-allowed disabled:opacity-40"
+                    title={t('artifacts.download')}
+                    aria-label={t('artifacts.download')}
+                    data-testid="artifact-list-item-download"
+                    disabled={!artifact.downloadUrl && !artifact.path}
+                    onClick={e => {
+                      e.stopPropagation();
+                      void handleDownload(artifact);
+                    }}
+                  >
+                    <Download size={14} />
+                  </button>
+                </div>
               </div>
             );
           })}
@@ -124,4 +152,3 @@ export function ArtifactList({
     </div>
   );
 }
-

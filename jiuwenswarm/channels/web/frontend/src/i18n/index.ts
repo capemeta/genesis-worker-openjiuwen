@@ -3,10 +3,38 @@ import { initReactI18next } from 'react-i18next';
 import LanguageDetector from 'i18next-browser-languagedetector';
 import zh from './locales/zh.json';
 import en from './locales/en.json';
+import genesisZh from './overrides/genesis.zh.json';
+import genesisEn from './overrides/genesis.en.json';
+
+function mergeLocaleOverrides(
+  base: Record<string, unknown>,
+  override: Record<string, unknown>,
+): Record<string, unknown> {
+  const result: Record<string, unknown> = { ...base };
+  for (const [key, value] of Object.entries(override)) {
+    const existing = result[key];
+    if (
+      value &&
+      typeof value === 'object' &&
+      !Array.isArray(value) &&
+      existing &&
+      typeof existing === 'object' &&
+      !Array.isArray(existing)
+    ) {
+      result[key] = mergeLocaleOverrides(
+        existing as Record<string, unknown>,
+        value as Record<string, unknown>,
+      );
+    } else {
+      result[key] = value;
+    }
+  }
+  return result;
+}
 
 const resources = {
-  zh: { translation: zh },
-  en: { translation: en },
+  zh: { translation: mergeLocaleOverrides(zh, genesisZh) },
+  en: { translation: mergeLocaleOverrides(en, genesisEn) },
 };
 
 i18n
@@ -26,5 +54,16 @@ i18n
       caches: ['localStorage'],
     },
   });
+
+function syncDocumentBrandTitle() {
+  if (typeof document === 'undefined') return;
+  const localizedTitle = i18n.t('genesis.appTitle');
+  if (localizedTitle && localizedTitle !== 'genesis.appTitle') {
+    document.title = localizedTitle;
+  }
+}
+
+syncDocumentBrandTitle();
+i18n.on('languageChanged', syncDocumentBrandTitle);
 
 export default i18n;

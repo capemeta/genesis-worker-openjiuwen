@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 
+import { FEATURE_UPSTREAM_FREE_MODELS } from '../../featureFlags';
 import type { CampaignState } from '../../services/authClient';
 import { useAuthStore } from '../../stores/authStore';
 
@@ -14,11 +15,12 @@ export function useFreeModelsCampaign(): FreeModelsCampaign {
   const refresh = useAuthStore((store) => store.refresh);
 
   useEffect(() => {
+    if (!FEATURE_UPSTREAM_FREE_MODELS) return;
     if (!initialized) void refresh();
   }, [initialized, refresh]);
 
   useEffect(() => {
-    if (enabled) return undefined;
+    if (!FEATURE_UPSTREAM_FREE_MODELS || enabled) return undefined;
     const recheck = (): void => {
       if (document.visibilityState === 'visible') void refresh();
     };
@@ -29,6 +31,10 @@ export function useFreeModelsCampaign(): FreeModelsCampaign {
       window.removeEventListener('focus', recheck);
     };
   }, [enabled, refresh]);
+
+  if (!FEATURE_UPSTREAM_FREE_MODELS) {
+    return { state: 'off' };
+  }
 
   return { state };
 }

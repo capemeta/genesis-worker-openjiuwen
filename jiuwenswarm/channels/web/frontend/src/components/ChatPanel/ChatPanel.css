@@ -3215,10 +3215,88 @@
 
 /* Model selector */
 .model-select__menu {
-  min-width: 220px;
-  max-width: 320px;
+  min-width: 240px;
+  max-width: 360px;
   max-height: 300px;
   overflow-y: auto;
+}
+
+.model-select__vendor-tag {
+  flex: 0 1 auto;
+  max-width: 112px;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.05);
+  color: var(--color-text-secondary, #64748b);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.45;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chat-mode-select__option--active .model-select__vendor-tag {
+  background: rgba(37, 99, 235, 0.1);
+  color: var(--primary-color, #2563eb);
+}
+
+.model-select__trigger-vendor {
+  flex: 0 1 auto;
+  max-width: 96px;
+  margin-left: 4px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.05);
+  color: var(--color-text-secondary, #64748b);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.5;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.model-select__genesis-tag,
+.model-select__trigger-genesis {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: none;
+  margin-left: 5px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(37, 99, 235, 0.1);
+  color: #1d4ed8;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.45;
+  white-space: nowrap;
+}
+
+.model-select__trigger-genesis {
+  margin-left: 4px;
+  padding: 0 5px;
+  line-height: 1.5;
+}
+
+.model-select__genesis-tag-logo {
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+  object-fit: contain;
+  flex-shrink: 0;
+  display: block;
+}
+
+.model-select__genesis-logo {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  object-fit: contain;
+  flex-shrink: 0;
+  display: block;
 }
 
 .model-select__nested-trigger--open {
@@ -3261,12 +3339,20 @@
 }
 
 .model-select__section-header {
+  display: flex;
+  align-items: center;
+  gap: 5px;
   padding: 6px 10px 4px;
   font-size: 11px;
   color: var(--color-text-secondary);
   font-weight: 500;
   letter-spacing: 0.02em;
   user-select: none;
+}
+
+.model-select__section-header--genesis {
+  color: #1d4ed8;
+  font-weight: 600;
 }
 
 .model-select__free-cta {
@@ -4429,15 +4515,15 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  height: 100%;
+  min-height: 100%;
   width: 100%;
-  padding: 2rem 1.5rem 6rem 1.5rem;
+  padding: 4.5rem 1.5rem 2.5rem 1.5rem;
 }
 
 .chat-welcome__composer {
   position: relative;
   width: min(100%, 768px);
-  margin-bottom: 24px;
+  margin-bottom: 16px;
 }
 
 :where(.chat-welcome__composer .chat-input-container--enterprise) {
@@ -4456,7 +4542,7 @@
 }
 
 .chat-welcome__banner--bubble {
-  top: -155px;
+  top: -136px;
   right: -114px;
   z-index: 12;
   background: var(--color-surface-card);
@@ -4623,7 +4709,7 @@
 
 .chat-welcome__composer {
   width: min(100%, 768px);
-  margin-bottom: 24px;
+  margin-bottom: 16px;
 }
 
 /* 4.9 专家团「通过聊天创建」欢迎态：只由专家团入口挂载，普通新会话保留原首页。 */

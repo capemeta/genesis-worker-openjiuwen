@@ -33,6 +33,7 @@ from jiuwenswarm.agents.harness.common.prompt.shell_environment import (
     build_shell_environment_prompt,
     get_shell_capabilities,
 )
+from jiuwenswarm.common.brand import get_product_name
 from jiuwenswarm.common.paths import (
     get_agent_teams_dir,
     get_config_dir,
@@ -70,13 +71,14 @@ def _routed_model_placeholder() -> str:
 
 def _extension_package_management_prompt() -> PromptSection:
     """Build the cross-mode extension package query guidance."""
-
+    product_zh = get_product_name("cn")
+    product_en = get_product_name("en")
     return PromptSection(
         name="extension_package_management",
         content={
             "cn": (
                 "# 系统插件包查询\n\n"
-                "当用户要求查看当前运行实例中已生效的 JiuwenSwarm 系统插件时，"
+                f"当用户要求查看当前运行实例中已生效的{product_zh}系统插件时，"
                 "先按当前分发形态选择入口：源码或 Wheel 使用 `jiuwenswarm extension query --json`；"
                 "EXE 或 DMG 将 `JIUWENSWARM_EXECUTABLE` 指向的后端程序作为入口，并传递 "
                 "`extension query --json` 参数。不得把 `extension` 单独作为系统命令执行。"
@@ -85,7 +87,7 @@ def _extension_package_management_prompt() -> PromptSection:
             ),
             "en": (
                 "# System Extension Package Query\n\n"
-                "When the user asks to inspect active JiuwenSwarm system extension packages in the current "
+                f"When the user asks to inspect active {product_en} system extension packages in the current "
                 "running instance, choose the entrypoint for the current distribution: for source and "
                 "Wheel installations, run `jiuwenswarm extension query --json`; for EXE and DMG "
                 "installations, use the backend program identified by `JIUWENSWARM_EXECUTABLE` and pass "
@@ -842,14 +844,16 @@ class RuntimePromptRail(DeepAgentRail):
                         f"- Resolve relative paths in user tasks against the {operation_directory}.\n"
                         f"- When Bash is called without an explicit `workdir`, run it in the {operation_directory}.\n"
                     )
+            product_zh = get_product_name("cn")
+            product_en = get_product_name("en")
             if not self._force_english and self._language == "cn":
                 directory_content += (
                     "- 用户已经提供明确路径时直接使用，不要重复询问。\n"
                     "- 只有任务确实需要操作某个项目、且现有上下文无法确定项目位置时，才询问项目路径。\n\n"
-                    "## JiuwenSwarm 内部目录\n\n"
+                    f"## {product_zh} 内部目录\n\n"
                     "### 核心内部数据\n\n"
                     f"- 智能体内部数据目录：`{agent_workspace_dir}`\n"
-                    f"- JiuwenSwarm 启动配置目录：`{config_dir}`\n"
+                    f"- {product_zh} 启动配置目录：`{config_dir}`\n"
                     "- `IDENTITY.md`、`memory/`、`todo/` 和运行状态属于智能体内部数据。\n\n"
                     "### 已安装扩展资产\n\n"
                     f"- 已安装的 Skill 根目录：`{installed_skills_dir}`\n"
@@ -859,10 +863,10 @@ class RuntimePromptRail(DeepAgentRail):
                     f"- 已安装的 MCP 存放在：`{installed_mcp_hub_dir}`\n\n"
                     "### 目录使用规则\n\n"
                     "- 不要把普通任务产物写入智能体内部目录或启动配置目录。\n"
-                    "- 仅当用户明确要求创建、安装、更新或管理 JiuwenSwarm 内部资产时，才写入对应目录。\n"
+                    f"- 仅当用户明确要求创建、安装、更新或管理 {product_zh} 内部资产时，才写入对应目录。\n"
                     "- 修改或删除已有内部资产前，确认目标及操作范围，避免影响其他智能体或会话。\n"
                     "- 用户任务中的 `config/`、`memory/`、`skills/`、`todo/`、`plugins/`、`mcp/` "
-                    "或 `workspace/` 不自动映射到 JiuwenSwarm 内部目录。\n"
+                    f"或 `workspace/` 不自动映射到 {product_zh} 内部目录。\n"
                     "- 目录中存在某项资产，不代表当前会话可以直接调用；实际可用性以当前技能、工具和 MCP 注册状态为准。"
                 )
             else:
@@ -871,10 +875,10 @@ class RuntimePromptRail(DeepAgentRail):
                     "- Ask for a project path only when the task truly requires a "
                     "project and its location cannot be determined from the existing "
                     "context.\n\n"
-                    "## JiuwenSwarm Internal Directories\n\n"
+                    f"## {product_en} Internal Directories\n\n"
                     "### Core Internal Data\n\n"
                     f"- Agent internal data directory: `{agent_workspace_dir}`\n"
-                    f"- JiuwenSwarm startup configuration directory: `{config_dir}`\n"
+                    f"- {product_en} startup configuration directory: `{config_dir}`\n"
                     "- `IDENTITY.md`, `memory/`, `todo/`, and runtime state are Agent internal data.\n\n"
                     "### Installed Extension Assets\n\n"
                     f"- Installed Skill root: `{installed_skills_dir}`\n"
@@ -886,12 +890,12 @@ class RuntimePromptRail(DeepAgentRail):
                     "- Do not write ordinary task artifacts to the Agent internal data "
                     "directory or startup configuration directory.\n"
                     "- Write to these directories only when the user explicitly asks to "
-                    "create, install, update, or manage JiuwenSwarm internal assets.\n"
+                    f"create, install, update, or manage {product_en} internal assets.\n"
                     "- Before modifying or deleting an existing internal asset, confirm the "
                     "target and operation scope to avoid affecting other Agents or sessions.\n"
                     "- `config/`, `memory/`, `skills/`, `todo/`, `plugins/`, `mcp/`, or "
                     "`workspace/` in a "
-                    "user task do not automatically refer to JiuwenSwarm internal "
+                    f"user task do not automatically refer to {product_en} internal "
                     "directories.\n"
                     "- An asset's presence in one of these directories does not make it "
                     "directly callable in the current session; actual availability follows "

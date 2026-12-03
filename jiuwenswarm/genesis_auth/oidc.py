@@ -1,0 +1,1306 @@
+"""OIDC Authorization Code + PKCE (S256) authentication client for Genesis AI."""
+
+from __future__ import annotations
+
+import base64
+from contextlib import contextmanager
+import hashlib
+import json
+import logging
+import secrets
+import threading
+import time
+from dataclasses import dataclass, field, replace
+from typing import Any, Callable, Iterator, TextIO
+from urllib.parse import urlencode, urlsplit, urlunsplit
+
+import httpx
+import portalocker
+from cryptography.exceptions import InvalidSignature
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.asymmetric import ec, padding, rsa, utils
+
+from jiuwenswarm.genesis_auth.config import (
+    GenesisAuthConfig,
+    load_genesis_auth_config,
+    prefer_ipv4_loopback,
+    save_genesis_auth_config,
+)
+from jiuwenswarm.genesis_auth.errors import (
+    GenesisAuthError,
+    make_auth_server_error,
+    make_auth_timeout_error,
+    make_auth_unreachable_error,
+    make_discovery_error,
+    make_id_token_error,
+    make_invalid_client_or_redirect_error,
+    make_refresh_failed_error,
+    make_state_expired_error,
+    make_token_exchange_error,
+    make_user_cancelled_error,
+)
+from jiuwenswarm.genesis_auth.store import (
+    AuthSessionIdentity,
+    GenesisSessionRecord,
+    GenesisSessionStore,
+    GenesisUserProfile,
+)
+
+logger = logging.getLogger(__name__)
+
+_FLOW_TTL_SECONDS = 600.0
+_DISCOVERY_TTL_SECONDS = 300.0
+_JWKS_TTL_SECONDS = 300.0
+_CLOCK_SKEW_SECONDS = 60.0
+_MAX_PENDING_FLOWS = 24
+
+
+def _b64url_encode(raw: bytes) -> str:
+    return base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
+
+
+def _b64url_decode(segment: str) -> bytes:
+    padded = segment + "=" * ((4 - len(segment) % 4) % 4)
+    return base64.urlsafe_b64decode(padded.encode("ascii"))
+
+
+def _compute_pkce_challenge(verifier: str) -> str:
+    digest = hashlib.sha256(verifier.encode("ascii")).digest()
+    return _b64url_encode(digest)
+
+
+def _decode_jwt_parts(token: str) -> tuple[dict[str, Any], dict[str, Any], bytes, bytes]:
+    """Split and decode a JWS compact token into header, payload, signing input, signature."""
+    parts = token.split(".")
+    if len(parts) != 3:
+        raise make_id_token_error("JWT 格式无效（非三段结构）")
+    try:
+        header = json.loads(_b64url_decode(parts[0]).decode("utf-8"))
+        payload = json.loads(_b64url_decode(parts[1]).decode("utf-8"))
+        signature = _b64url_decode(parts[2])
+    except Exception as exc:
+        raise make_id_token_error("JWT Base64/JSON 解析失败") from exc
+    if not isinstance(header, dict) or not isinstance(payload, dict):
+        raise make_id_token_error("JWT 头或载荷不是 JSON 对象")
+    signing_input = f"{parts[0]}.{parts[1]}".encode("ascii")
+    return header, payload, signing_input, signature
+
+
+def _jwk_int(value: str) -> int:
+    return int.from_bytes(_b64url_decode(value), "big")
+
+
+def _verify_jws_signature(
+    header: dict[str, Any],
+    signing_input: bytes,
+    signature: bytes,
+    jwks: dict[str, Any],
+) -> bool:
+    """Verify an RS*/ES* JWT signature against a JWKS keyset."""
+    alg = str(header.get("alg", ""))
+    kid = header.get("kid")
+    keys = jwks.get("keys")
+    if not isinstance(keys, list) or not keys:
+        return False
+
+    candidates = [
+        key for key in keys
+        if isinstance(key, dict) and (kid is None or key.get("kid") == kid)
+    ]
+    if not candidates and kid is not None:
+        return False
+
+    rsa_hashes: dict[str, hashes.HashAlgorithm] = {
+        "RS256": hashes.SHA256(),
+        "RS384": hashes.SHA384(),
+        "RS512": hashes.SHA512(),
+    }
+    ec_specs: dict[str, tuple[ec.EllipticCurve, hashes.HashAlgorithm, int]] = {
+        "ES256": (ec.SECP256R1(), hashes.SHA256(), 32),
+        "ES384": (ec.SECP384R1(), hashes.SHA384(), 48),
+        "ES512": (ec.SECP521R1(), hashes.SHA512(), 66),
+    }
+
+    for jwk in candidates:
+        kty = str(jwk.get("kty", ""))
+        try:
+            if kty == "RSA" and alg in rsa_hashes:
+                n_val = jwk.get("n")
+                e_val = jwk.get("e")
+                if not isinstance(n_val, str) or not isinstance(e_val, str):
+                    continue
+                pub_key = rsa.RSAPublicNumbers(_jwk_int(e_val), _jwk_int(n_val)).public_key()
+                pub_key.verify(signature, signing_input, padding.PKCS1v15(), rsa_hashes[alg])
+                return True
+            if kty == "EC" and alg in ec_specs:
+                x_val = jwk.get("x")
+                y_val = jwk.get("y")
+                if not isinstance(x_val, str) or not isinstance(y_val, str):
+                    continue
+                curve, hash_alg, coord_len = ec_specs[alg]
+                if len(signature) != coord_len * 2:
+                    continue
+                r_int = int.from_bytes(signature[:coord_len], "big")
+                s_int = int.from_bytes(signature[coord_len:], "big")
+                der_sig = utils.encode_dss_signature(r_int, s_int)
+                pub_key_ec = ec.EllipticCurvePublicNumbers(
+                    _jwk_int(x_val),
+                    _jwk_int(y_val),
+                    curve,
+                ).public_key()
+                pub_key_ec.verify(der_sig, signing_input, ec.ECDSA(hash_alg))
+                return True
+        except InvalidSignature:
+            continue
+        except Exception:
+            continue
+    return False
+
+
+def _rewrite_for_server(endpoint: str) -> str:
+    """Apply IPv4 loopback optimization for backend-to-auth requests."""
+    return prefer_ipv4_loopback(endpoint)
+
+
+def _rewrite_origin_for_browser(endpoint: str, issuer: str) -> str:
+    """Keep browser-facing authorization URL aligned with configured issuer host."""
+    if not endpoint:
+        return endpoint
+    ep = urlsplit(endpoint)
+    iss = urlsplit(issuer)
+    if ep.hostname in {"127.0.0.1", "localhost"} and iss.hostname in {"127.0.0.1", "localhost"}:
+        if ep.netloc != iss.netloc and ep.port == iss.port:
+            return urlunsplit((iss.scheme, iss.netloc, ep.path, ep.query, ep.fragment))
+    return endpoint
+
+
+def _safe_error_text(response: httpx.Response) -> tuple[str, str]:
+    """Extract OAuth error / error_description without leaking raw HTML dumps."""
+    try:
+        payload = response.json()
+        if isinstance(payload, dict):
+            err = str(payload.get("error") or payload.get("code") or "")
+            desc = str(
+                payload.get("error_description")
+                or payload.get("message")
+                or payload.get("detail")
+                or ""
+            )
+            return err.strip(), desc.strip()[:300]
+    except Exception:
+        pass
+    text = (response.text or "").strip()
+    if text.startswith("<"):
+        return "", f"HTTP {response.status_code}"
+    return "", text[:200]
+
+
+@dataclass
+class _LoginFlow:
+    """Transient PKCE login transaction tracked until callback or expiry."""
+
+    flow_id: str
+    state: str
+    nonce: str
+    code_verifier: str
+    redirect_uri: str
+    issuer: str
+    client_id: str
+    session_generation: str
+    created_at: float = field(default_factory=time.time)
+    status: str = "pending"
+    error: dict[str, Any] | None = None
+    consumed: bool = False
+
+    def is_expired(self) -> bool:
+        return (time.time() - self.created_at) > _FLOW_TTL_SECONDS
+
+
+HttpClientFactory = Callable[[float], httpx.Client]
+
+
+def _default_http_client(timeout: float) -> httpx.Client:
+    return httpx.Client(timeout=timeout, follow_redirects=False)
+
+
+class GenesisAuthService:
+    """Coordinator for Genesis AI OIDC PKCE login, session refresh, and probing."""
+
+    def __init__(
+        self,
+        store: GenesisSessionStore | None = None,
+        http_client_factory: HttpClientFactory | None = None,
+    ) -> None:
+        self._store = store if store is not None else GenesisSessionStore()
+        self._http_factory = http_client_factory if http_client_factory is not None else _default_http_client
+        self._flows_lock = threading.Lock()
+        self._flows_by_id: dict[str, _LoginFlow] = {}
+        self._flow_id_by_state: dict[str, str] = {}
+        self._session_lock = threading.Lock()
+        self._cache_lock = threading.Lock()
+        self._discovery_cache: tuple[str, float, dict[str, Any]] | None = None
+        self._jwks_cache: tuple[str, float, dict[str, Any]] | None = None
+        self._last_error: dict[str, Any] | None = None
+
+    def get_config(self) -> GenesisAuthConfig:
+        """Return current active configuration."""
+        return load_genesis_auth_config()
+
+    def update_config(self, updates: dict[str, Any]) -> GenesisAuthConfig:
+        """Save configuration and invalidate discovery/JWKS caches."""
+        updated = save_genesis_auth_config(updates)
+        with self._cache_lock:
+            self._discovery_cache = None
+            self._jwks_cache = None
+        self._last_error = None
+        self._clear_models_cache_safe()
+        return updated
+
+    def resolve_redirect_uri(self, request_origin: str = "") -> str:
+        """Determine the exact OAuth callback URI.
+
+        Uses the explicit configured redirect_uri if set; otherwise builds one
+        from the caller's loopback origin.
+        """
+        cfg = self.get_config()
+        if cfg.redirect_uri:
+            return cfg.redirect_uri
+        origin = (request_origin or "").strip().rstrip("/")
+        if origin:
+            parsed = urlsplit(origin)
+            if parsed.scheme in {"http", "https"} and parsed.netloc:
+                return f"{parsed.scheme}://{parsed.netloc}/api/genesis/auth/callback"
+        return "http://127.0.0.1:19199/api/genesis/auth/callback"
+
+    def get_status(self, request_origin: str = "") -> dict[str, Any]:
+        """Return frontend-safe authentication status and configuration summary."""
+        cfg = self.get_config()
+        effective_redirect = self.resolve_redirect_uri(request_origin)
+        record = self._store.load()
+        if record is None:
+            return {
+                "authenticated": False,
+                "status": "signed_out",
+                "session": None,
+                "config": cfg.to_public_dict(effective_redirect),
+                "last_error": self._last_error,
+            }
+        token_valid = record.is_access_token_valid()
+        status = "authenticated" if token_valid else ("needs_refresh" if record.refresh_token else "expired")
+        return {
+            "authenticated": token_valid or bool(record.refresh_token),
+            "status": status,
+            "session": record.to_public_summary(),
+            "config": cfg.to_public_dict(effective_redirect),
+            "last_error": self._last_error,
+        }
+
+    def start_login(self, request_origin: str = "") -> dict[str, Any]:
+        """Validate Auth server reachability and start a new OIDC PKCE flow.
+
+        Pre-fetching OIDC discovery ensures that an unreachable or misconfigured
+        auth server fails immediately with a clean UI error instead of opening
+        a broken browser tab.
+        """
+        with self._session_mutation() as lock_file:
+            session_generation = self._read_session_generation(lock_file)
+            if not session_generation:
+                session_generation = self._advance_session_generation(lock_file)
+        cfg = self.get_config()
+        metadata = self._fetch_discovery(cfg, force=False)
+        auth_endpoint = metadata.get("authorization_endpoint")
+        if not isinstance(auth_endpoint, str) or not auth_endpoint:
+            raise make_discovery_error(cfg.auth_issuer, "缺少 authorization_endpoint")
+
+        redirect_uri = self.resolve_redirect_uri(request_origin)
+        flow_id = secrets.token_urlsafe(18)
+        state = secrets.token_urlsafe(24)
+        nonce = secrets.token_urlsafe(24)
+        code_verifier = secrets.token_urlsafe(48)
+        code_challenge = _compute_pkce_challenge(code_verifier)
+
+        flow = _LoginFlow(
+            flow_id=flow_id,
+            state=state,
+            nonce=nonce,
+            code_verifier=code_verifier,
+            redirect_uri=redirect_uri,
+            issuer=cfg.auth_issuer,
+            client_id=cfg.client_id,
+            session_generation=session_generation,
+        )
+        self._register_flow(flow)
+        self._last_error = None
+
+        browser_auth_endpoint = _rewrite_origin_for_browser(auth_endpoint, cfg.auth_issuer)
+        params = {
+            "response_type": "code",
+            "client_id": cfg.client_id,
+            "redirect_uri": redirect_uri,
+            "scope": cfg.scopes,
+            "state": state,
+            "nonce": nonce,
+            "code_challenge": code_challenge,
+            "code_challenge_method": "S256",
+        }
+        separator = "&" if "?" in browser_auth_endpoint else "?"
+        authorize_url = f"{browser_auth_endpoint}{separator}{urlencode(params)}"
+        return {
+            "flow_id": flow_id,
+            "authorize_url": authorize_url,
+            "redirect_uri": redirect_uri,
+            "expires_in": int(_FLOW_TTL_SECONDS),
+        }
+
+    def poll_login(self, flow_id: str) -> dict[str, Any]:
+        """Poll the state of an active PKCE login transaction."""
+        with self._flows_lock:
+            self._prune_expired_flows_locked()
+            flow = self._flows_by_id.get(flow_id)
+            if flow is None:
+                return {
+                    "flow_id": flow_id,
+                    "status": "expired",
+                    "error": make_state_expired_error().to_dict(),
+                }
+            if flow.status == "pending" and flow.is_expired():
+                flow.status = "expired"
+                flow.error = make_state_expired_error().to_dict()
+            result: dict[str, Any] = {
+                "flow_id": flow.flow_id,
+                "status": flow.status,
+                "error": flow.error,
+            }
+        if result["status"] == "completed":
+            record = self._store.load()
+            result["session"] = record.to_public_summary() if record else None
+        return result
+
+    def cancel_login(self, flow_id: str) -> dict[str, Any]:
+        """Cancel an in-flight login flow."""
+        with self._flows_lock:
+            flow = self._flows_by_id.get(flow_id)
+            if flow is not None and flow.status == "pending":
+                flow.status = "cancelled"
+                flow.consumed = True
+                flow.error = make_user_cancelled_error().to_dict()
+        return {"flow_id": flow_id, "status": "cancelled"}
+
+    def complete_callback(self, query: dict[str, str]) -> tuple[bool, GenesisSessionRecord | None, GenesisAuthError | None]:
+        """Handle the browser OAuth2 redirect callback and exchange the code."""
+        state = (query.get("state") or "").strip()
+        code = (query.get("code") or "").strip()
+        oauth_error = (query.get("error") or "").strip()
+        oauth_error_desc = (query.get("error_description") or "").strip()
+
+        flow = self._consume_flow_by_state(state)
+        if flow is None:
+            if oauth_error:
+                err = self._map_oauth_callback_error(
+                    oauth_error,
+                    oauth_error_desc,
+                    self.get_config().client_id,
+                    self.resolve_redirect_uri(),
+                )
+            else:
+                err = make_state_expired_error("未找到对应的 state 或登录流程已过期")
+            self._last_error = err.to_dict()
+            return False, None, err
+
+        if oauth_error:
+            err = self._map_oauth_callback_error(
+                oauth_error,
+                oauth_error_desc,
+                flow.client_id,
+                flow.redirect_uri,
+            )
+            self._mark_flow_failed(flow, err)
+            return False, None, err
+
+        if not code:
+            err = make_token_exchange_error("回调地址缺少授权码 (code)")
+            self._mark_flow_failed(flow, err)
+            return False, None, err
+
+        cfg = self.get_config()
+        try:
+            metadata = self._fetch_discovery(cfg, force=False)
+            tokens = self._exchange_code(cfg, metadata, flow, code)
+            id_claims = self._verify_id_token(cfg, metadata, tokens.get("id_token"), flow.nonce)
+            profile = self._build_user_profile(cfg, metadata, id_claims, tokens["access_token"])
+            platform_ok, platform_msg, gateway_ready = self._probe_platform_after_login(
+                cfg,
+                tokens["access_token"],
+            )
+        except GenesisAuthError as exc:
+            self._mark_flow_failed(flow, exc)
+            return False, None, exc
+        except Exception as exc:
+            logger.exception("Unexpected error during Genesis OIDC callback")
+            wrapped = make_token_exchange_error(str(exc))
+            self._mark_flow_failed(flow, wrapped)
+            return False, None, wrapped
+
+        now = time.time()
+        expires_in = self._parse_expires_in(tokens.get("expires_in"))
+        record = GenesisSessionRecord(
+            issuer=cfg.auth_issuer,
+            client_id=flow.client_id,
+            access_token=str(tokens["access_token"]),
+            refresh_token=str(tokens.get("refresh_token") or ""),
+            id_token=str(tokens.get("id_token") or ""),
+            token_type=str(tokens.get("token_type") or "Bearer"),
+            scope=str(tokens.get("scope") or cfg.scopes),
+            expires_at=now + expires_in if expires_in > 0 else 0.0,
+            obtained_at=now,
+            auth_session_id=str(id_claims.get("sid") or ""),
+            user=profile,
+            platform_connected=platform_ok,
+            platform_status_message=platform_msg,
+            model_gateway_ready=gateway_ready,
+        )
+        try:
+            with self._session_mutation() as lock_file, self._flows_lock:
+                if flow.status == "cancelled":
+                    raise make_user_cancelled_error()
+                if self._flows_by_id.get(flow.flow_id) is not flow or flow.is_expired():
+                    raise make_state_expired_error()
+                if self._read_session_generation(lock_file) != flow.session_generation:
+                    raise make_user_cancelled_error()
+                record.login_generation = self._advance_session_generation(lock_file)
+                self._store.save(record)
+                self._last_error = None
+                flow.status = "completed"
+                flow.error = None
+        except GenesisAuthError as exc:
+            self._mark_flow_failed(flow, exc)
+            return False, None, exc
+        except OSError:
+            err = make_token_exchange_error("无法保存本机登录会话")
+            self._mark_flow_failed(flow, err)
+            return False, None, err
+        self._clear_models_cache_safe()
+        return True, record, None
+
+    @contextmanager
+    def _session_mutation(self) -> Iterator[TextIO]:
+        """Serialize credential changes by the desktop host and local development bridge."""
+        lock_path = self._store.path.parent / "genesis_refresh.lock"
+        with self._session_lock:
+            lock_ctx = portalocker.Lock(str(lock_path), mode="a+", timeout=15.0)
+            try:
+                lock_path.parent.mkdir(parents=True, exist_ok=True)
+                lock_file = lock_ctx.acquire()
+            except (OSError, portalocker.LockException) as exc:
+                raise GenesisAuthError(
+                    code="AUTH_SESSION_BUSY",
+                    message="暂时无法更新本机登录会话",
+                    hint="如果其他窗口正在更新登录状态，请稍后重试。",
+                    http_status=503,
+                ) from exc
+            try:
+                yield lock_file
+            finally:
+                try:
+                    lock_ctx.release()
+                except (OSError, portalocker.LockException):
+                    logger.warning("Failed to release the local Genesis auth session lock")
+
+    @staticmethod
+    def _read_session_generation(lock_file: TextIO) -> str:
+        lock_file.seek(0)
+        return lock_file.read()
+
+    @staticmethod
+    def _advance_session_generation(lock_file: TextIO) -> str:
+        # The non-secret generation survives sign-out and is guarded by the same lock as token writes.
+        generation = secrets.token_hex(16)
+        lock_file.seek(0)
+        lock_file.truncate()
+        lock_file.write(generation)
+        lock_file.flush()
+        return generation
+
+    def refresh_session(
+        self,
+        force: bool = False,
+        *,
+        stale_access_token: str | None = None,
+        probe_platform: bool | None = None,
+        expected_identity: AuthSessionIdentity | None = None,
+    ) -> GenesisSessionRecord:
+        """Refresh the active session, optionally hydrating profile & platform health.
+
+        The session lock keeps local credential changes ordered across Worker
+        processes. Save rotated tokens before optional Platform probes.
+        """
+        should_probe = force if probe_platform is None else probe_platform
+        with self._session_mutation():
+            current = self._store.load()
+            if current is None:
+                raise make_refresh_failed_error("本地无已登录会话")
+            if expected_identity is not None and current.auth_identity != expected_identity:
+                raise make_refresh_failed_error("当前登录会话已更换，请重试原操作")
+
+            cfg = self.get_config()
+            access_valid = current.is_access_token_valid()
+            # Another thread/process already rotated the token while we waited on the lock.
+            if (
+                stale_access_token
+                and current.access_token != stale_access_token
+                and current.is_access_token_unexpired()
+            ):
+                return current
+            if not force and access_valid:
+                return current
+
+            if not current.refresh_token:
+                if current.is_access_token_unexpired():
+                    return self._refresh_in_place(cfg, current) if should_probe else current
+                self._store.clear()
+                self._clear_models_cache_safe()
+                err = make_refresh_failed_error("会话已过期，请重新登录")
+                self._last_error = err.to_dict()
+                raise err
+
+            metadata = self._fetch_discovery(cfg, force=False)
+            token_endpoint = metadata.get("token_endpoint")
+            if not isinstance(token_endpoint, str) or not token_endpoint:
+                raise make_discovery_error(cfg.auth_issuer, "缺少 token_endpoint")
+
+            try:
+                with self._http_factory(cfg.http_timeout_seconds) as client:
+                    response = client.post(
+                        _rewrite_for_server(token_endpoint),
+                        data={
+                            "grant_type": "refresh_token",
+                            "client_id": current.client_id or cfg.client_id,
+                            "refresh_token": current.refresh_token,
+                        },
+                        headers={"Accept": "application/json"},
+                    )
+            except httpx.TimeoutException as exc:
+                err = make_auth_timeout_error(cfg.auth_issuer, str(exc))
+                self._last_error = err.to_dict()
+                raise err from exc
+            except httpx.HTTPError as exc:
+                err = make_auth_unreachable_error(cfg.auth_issuer, str(exc))
+                self._last_error = err.to_dict()
+                raise err from exc
+
+            if response.status_code >= 500 or response.status_code == 429:
+                err = make_auth_server_error(response.status_code)
+                self._last_error = err.to_dict()
+                raise err
+
+            if response.status_code != 200:
+                try:
+                    error_payload = response.json()
+                except ValueError:
+                    error_payload = None
+                oauth_err = error_payload.get("error") if isinstance(error_payload, dict) else None
+                if oauth_err == "invalid_grant" and response.status_code == 400:
+                    self._store.clear()
+                    self._clear_models_cache_safe()
+                    err = make_refresh_failed_error("认证中心确认刷新授权已失效")
+                elif oauth_err in ("invalid_client", "unauthorized_client", "unsupported_grant_type"):
+                    if current.is_access_token_unexpired():
+                        return self._refresh_in_place(cfg, current) if should_probe else current
+                    err = make_invalid_client_or_redirect_error(
+                        current.client_id or cfg.client_id,
+                        self.resolve_redirect_uri(),
+                        oauth_err,
+                    )
+                else:
+                    err = make_auth_server_error(response.status_code)
+                self._last_error = err.to_dict()
+                raise err
+
+            try:
+                tokens = response.json()
+            except ValueError as exc:
+                err = make_token_exchange_error("刷新接口返回非 JSON 响应")
+                self._last_error = err.to_dict()
+                raise err from exc
+
+            access_token = tokens.get("access_token") if isinstance(tokens, dict) else None
+            if not isinstance(access_token, str) or not access_token:
+                err = make_token_exchange_error("刷新响应缺少 access_token")
+                self._last_error = err.to_dict()
+                raise err
+
+            now = time.time()
+            expires_in = self._parse_expires_in(tokens.get("expires_in"))
+            new_refresh = str(tokens.get("refresh_token") or current.refresh_token)
+            new_id_token = str(tokens.get("id_token") or current.id_token)
+
+            # Persist rotated credentials immediately before any optional Platform HTTP probe
+            # so a crash or probe failure can never lose a newly rotated one-time refresh_token.
+            rotated = replace(
+                current,
+                access_token=access_token,
+                refresh_token=new_refresh,
+                id_token=new_id_token,
+                token_type=str(tokens.get("token_type") or current.token_type),
+                scope=str(tokens.get("scope") or current.scope),
+                expires_at=now + expires_in if expires_in > 0 else 0.0,
+                obtained_at=now,
+            )
+            self._store.save(rotated)
+            self._last_error = None
+            return self._refresh_in_place(cfg, rotated) if should_probe else rotated
+
+    def _refresh_in_place(
+        self,
+        cfg: GenesisAuthConfig,
+        current: GenesisSessionRecord,
+    ) -> GenesisSessionRecord:
+        """Refresh user profile and platform status using an already-valid access token."""
+        hydrated_user = self._hydrate_profile_from_platform(cfg, current.access_token, current.user)
+        platform_ok, platform_msg, gateway_ready = self._probe_platform_after_login(
+            cfg,
+            current.access_token,
+        )
+        updated = replace(
+            current,
+            user=hydrated_user,
+            platform_connected=platform_ok,
+            platform_status_message=platform_msg,
+            model_gateway_ready=gateway_ready,
+        )
+        self._store.save(updated)
+        self._last_error = None
+        return updated
+
+    def get_valid_session(self) -> GenesisSessionRecord:
+        """Return the current identity and usable token for downstream Worker consumers.
+
+        Proactively rotates the token before expiry. If the auth server suffers a
+        transient network/5xx hiccup during proactive renewal while the current
+        access_token is still unexpired, falls back to the unexpired token so
+        in-flight conversations are never interrupted.
+        """
+        record = self._store.load()
+        if record is None:
+            raise make_refresh_failed_error("未登录启元 AI")
+        if record.is_access_token_valid():
+            return record
+        try:
+            return self.refresh_session(
+                force=False,
+                stale_access_token=record.access_token,
+                probe_platform=False,
+                expected_identity=record.auth_identity,
+            )
+        except GenesisAuthError as exc:
+            if exc.code in {"AUTH_UNREACHABLE", "AUTH_TIMEOUT", "AUTH_SERVER_ERROR", "AUTH_SESSION_BUSY"}:
+                current = self._store.load()
+                if (
+                    current is not None
+                    and current.auth_identity == record.auth_identity
+                    and current.is_access_token_unexpired()
+                ):
+                    return current
+            raise
+
+    def get_valid_access_token(self) -> str:
+        """Return a usable Bearer access token for downstream Worker consumers."""
+        return self.get_valid_session().access_token
+
+    def logout(self, unified: bool = False) -> dict[str, Any]:
+        """Clear local session and best-effort revoke remote refresh token."""
+        with self._session_mutation() as lock_file, self._flows_lock:
+            record = self._store.load()
+            cfg = self.get_config()
+            self._advance_session_generation(lock_file)
+            self._store.clear()
+            for flow in self._flows_by_id.values():
+                if flow.status == "pending":
+                    flow.status = "cancelled"
+                    flow.consumed = True
+                    flow.error = make_user_cancelled_error().to_dict()
+            self._last_error = None
+        self._clear_models_cache_safe()
+
+        revoked_remote = False
+        logout_url: str | None = None
+
+        if record is not None:
+            try:
+                metadata = self._fetch_discovery(cfg, force=False)
+            except GenesisAuthError:
+                metadata = {}
+
+            revocation_ep = metadata.get("revocation_endpoint")
+            if isinstance(revocation_ep, str) and revocation_ep and record.refresh_token:
+                try:
+                    with self._http_factory(min(cfg.http_timeout_seconds, 5.0)) as client:
+                        resp = client.post(
+                            _rewrite_for_server(revocation_ep),
+                            data={
+                                "client_id": record.client_id or cfg.client_id,
+                                "token": record.refresh_token,
+                                "token_type_hint": "refresh_token",
+                            },
+                        )
+                        revoked_remote = resp.is_success
+                except Exception as exc:
+                    logger.warning("Remote refresh token revocation failed: %s", type(exc).__name__)
+
+            if unified:
+                end_session_ep = metadata.get("end_session_endpoint")
+                if isinstance(end_session_ep, str) and end_session_ep:
+                    browser_end_ep = _rewrite_origin_for_browser(end_session_ep, cfg.auth_issuer)
+                    params: dict[str, str] = {"client_id": record.client_id or cfg.client_id}
+                    if record.id_token:
+                        params["id_token_hint"] = record.id_token
+                    logout_url = f"{browser_end_ep}?{urlencode(params)}"
+
+        return {
+            "logged_out": True,
+            "revoked_remote": revoked_remote,
+            "logout_url": logout_url,
+        }
+
+    @staticmethod
+    def _clear_models_cache_safe() -> None:
+        try:
+            from jiuwenswarm.genesis_models.catalog import clear_genesis_models_cache
+
+            clear_genesis_models_cache()
+        except Exception:
+            pass
+        try:
+            from jiuwenswarm.genesis_skills.admission import clear_genesis_skills_admission
+            from jiuwenswarm.genesis_skills.client import clear_genesis_skills_cache
+
+            clear_genesis_skills_cache()
+            clear_genesis_skills_admission()
+        except Exception:
+            pass
+
+    def probe_connectivity(self, overrides: dict[str, Any] | None = None) -> dict[str, Any]:
+        """Check reachability of Genesis Auth (OIDC discovery) and Platform health."""
+        cfg = self.get_config()
+        issuer = str((overrides or {}).get("auth_issuer") or cfg.auth_issuer).strip().rstrip("/")
+        platform_url = str((overrides or {}).get("platform_base_url") or cfg.platform_base_url).strip().rstrip("/")
+        temp_cfg = GenesisAuthConfig(
+            auth_issuer=issuer,
+            platform_base_url=platform_url,
+            assistant_web_url=cfg.assistant_web_url,
+            client_id=str((overrides or {}).get("client_id") or cfg.client_id).strip(),
+            scopes=cfg.scopes,
+            redirect_uri=cfg.redirect_uri,
+            http_timeout_seconds=min(cfg.http_timeout_seconds, 6.0),
+        )
+
+        auth_probe: dict[str, Any]
+        t0 = time.perf_counter()
+        try:
+            meta = self._fetch_discovery(temp_cfg, force=True)
+            latency_ms = int((time.perf_counter() - t0) * 1000)
+            auth_probe = {
+                "ok": True,
+                "latency_ms": latency_ms,
+                "issuer": meta.get("issuer", issuer),
+                "message": "启元认证服务连接正常",
+            }
+        except GenesisAuthError as exc:
+            latency_ms = int((time.perf_counter() - t0) * 1000)
+            auth_probe = {
+                "ok": False,
+                "latency_ms": latency_ms,
+                "error": exc.to_dict(),
+            }
+
+        platform_probe: dict[str, Any]
+        if not platform_url:
+            platform_probe = {
+                "ok": False,
+                "skipped": True,
+                "message": "未配置平台地址",
+            }
+        else:
+            t1 = time.perf_counter()
+            try:
+                health_url = _rewrite_for_server(f"{platform_url}/api/v1/health")
+                with self._http_factory(temp_cfg.http_timeout_seconds) as client:
+                    resp = client.get(health_url, headers={"Accept": "application/json"})
+                latency_ms = int((time.perf_counter() - t1) * 1000)
+                if resp.status_code < 400:
+                    platform_probe = {
+                        "ok": True,
+                        "latency_ms": latency_ms,
+                        "message": "启元平台连接正常",
+                    }
+                else:
+                    platform_probe = {
+                        "ok": False,
+                        "latency_ms": latency_ms,
+                        "message": f"启元平台返回 HTTP {resp.status_code}",
+                    }
+            except httpx.TimeoutException:
+                platform_probe = {
+                    "ok": False,
+                    "latency_ms": int((time.perf_counter() - t1) * 1000),
+                    "message": "连接启元平台超时（不影响完成账号登录）",
+                }
+            except httpx.HTTPError:
+                platform_probe = {
+                    "ok": False,
+                    "latency_ms": int((time.perf_counter() - t1) * 1000),
+                    "message": "暂无法连接到启元平台（不影响完成账号登录）",
+                }
+
+        return {
+            "auth": auth_probe,
+            "platform": platform_probe,
+        }
+
+    def _register_flow(self, flow: _LoginFlow) -> None:
+        with self._flows_lock:
+            self._prune_expired_flows_locked()
+            if len(self._flows_by_id) >= _MAX_PENDING_FLOWS:
+                oldest = min(self._flows_by_id.values(), key=lambda item: item.created_at)
+                self._flows_by_id.pop(oldest.flow_id, None)
+                self._flow_id_by_state.pop(oldest.state, None)
+            self._flows_by_id[flow.flow_id] = flow
+            self._flow_id_by_state[flow.state] = flow.flow_id
+
+    def _prune_expired_flows_locked(self) -> None:
+        expired_ids = [
+            fid for fid, item in self._flows_by_id.items()
+            if item.is_expired() and item.status == "pending"
+        ]
+        for fid in expired_ids:
+            item = self._flows_by_id.get(fid)
+            if item is not None:
+                item.status = "expired"
+                item.error = make_state_expired_error().to_dict()
+
+    def _consume_flow_by_state(self, state: str) -> _LoginFlow | None:
+        if not state:
+            return None
+        with self._flows_lock:
+            flow_id = self._flow_id_by_state.get(state)
+            if not flow_id:
+                return None
+            flow = self._flows_by_id.get(flow_id)
+            if flow is None or flow.consumed or flow.is_expired():
+                return None
+            flow.consumed = True
+            return flow
+
+    def _mark_flow_failed(self, flow: _LoginFlow, err: GenesisAuthError) -> None:
+        err_dict = err.to_dict()
+        with self._flows_lock:
+            if flow.status != "pending":
+                return
+            self._last_error = err_dict
+            flow.status = "cancelled" if err.code == "USER_CANCELLED" else "error"
+            flow.error = err_dict
+
+    def _map_oauth_callback_error(
+        self,
+        oauth_error: str,
+        oauth_error_desc: str,
+        client_id: str,
+        redirect_uri: str,
+    ) -> GenesisAuthError:
+        normalized = oauth_error.lower()
+        if normalized == "access_denied":
+            return make_user_cancelled_error(oauth_error_desc)
+        if normalized in {
+            "invalid_client",
+            "unauthorized_client",
+            "invalid_redirect_uri",
+            "invalid_scope",
+            "invalid_request",
+        }:
+            return make_invalid_client_or_redirect_error(
+                client_id=client_id,
+                redirect_uri=redirect_uri,
+                oauth_error=oauth_error,
+                detail=oauth_error_desc,
+            )
+        return make_token_exchange_error(f"{oauth_error}: {oauth_error_desc}".strip(": "))
+
+    def _fetch_discovery(self, cfg: GenesisAuthConfig, *, force: bool) -> dict[str, Any]:
+        issuer = cfg.auth_issuer.rstrip("/")
+        now = time.time()
+        with self._cache_lock:
+            if (
+                not force
+                and self._discovery_cache is not None
+                and self._discovery_cache[0] == issuer
+                and (now - self._discovery_cache[1]) < _DISCOVERY_TTL_SECONDS
+            ):
+                return self._discovery_cache[2]
+
+        url = _rewrite_for_server(f"{issuer}/.well-known/openid-configuration")
+        try:
+            with self._http_factory(cfg.http_timeout_seconds) as client:
+                response = client.get(url, headers={"Accept": "application/json"})
+        except httpx.TimeoutException as exc:
+            err = make_auth_timeout_error(issuer, str(exc))
+            self._last_error = err.to_dict()
+            raise err from exc
+        except httpx.HTTPError as exc:
+            err = make_auth_unreachable_error(issuer, str(exc))
+            self._last_error = err.to_dict()
+            raise err from exc
+
+        if response.status_code >= 500:
+            _, desc = _safe_error_text(response)
+            err = make_auth_server_error(response.status_code, desc)
+            self._last_error = err.to_dict()
+            raise err
+        if response.status_code != 200:
+            _, desc = _safe_error_text(response)
+            err = make_discovery_error(issuer, f"HTTP {response.status_code}: {desc}".strip(": "))
+            self._last_error = err.to_dict()
+            raise err
+
+        try:
+            metadata = response.json()
+        except ValueError as exc:
+            err = make_discovery_error(issuer, "发现文档不是有效的 JSON")
+            self._last_error = err.to_dict()
+            raise err from exc
+
+        if (
+            not isinstance(metadata, dict)
+            or not isinstance(metadata.get("authorization_endpoint"), str)
+            or not isinstance(metadata.get("token_endpoint"), str)
+        ):
+            err = make_discovery_error(issuer, "发现文档缺少 authorization_endpoint 或 token_endpoint")
+            self._last_error = err.to_dict()
+            raise err
+
+        with self._cache_lock:
+            self._discovery_cache = (issuer, now, metadata)
+        return metadata
+
+    def _fetch_jwks(self, cfg: GenesisAuthConfig, jwks_uri: str, *, force: bool) -> dict[str, Any]:
+        now = time.time()
+        with self._cache_lock:
+            if (
+                not force
+                and self._jwks_cache is not None
+                and self._jwks_cache[0] == jwks_uri
+                and (now - self._jwks_cache[1]) < _JWKS_TTL_SECONDS
+            ):
+                return self._jwks_cache[2]
+
+        try:
+            with self._http_factory(cfg.http_timeout_seconds) as client:
+                response = client.get(_rewrite_for_server(jwks_uri), headers={"Accept": "application/json"})
+        except httpx.TimeoutException as exc:
+            raise make_auth_timeout_error(cfg.auth_issuer, str(exc)) from exc
+        except httpx.HTTPError as exc:
+            raise make_auth_unreachable_error(cfg.auth_issuer, str(exc)) from exc
+
+        if response.status_code != 200:
+            raise make_id_token_error(f"拉取 JWKS 公钥失败 (HTTP {response.status_code})")
+        try:
+            jwks = response.json()
+        except ValueError as exc:
+            raise make_id_token_error("JWKS 公钥响应不是有效 JSON") from exc
+        if not isinstance(jwks, dict) or not isinstance(jwks.get("keys"), list):
+            raise make_id_token_error("JWKS 公钥格式无效")
+
+        with self._cache_lock:
+            self._jwks_cache = (jwks_uri, now, jwks)
+        return jwks
+
+    def _exchange_code(
+        self,
+        cfg: GenesisAuthConfig,
+        metadata: dict[str, Any],
+        flow: _LoginFlow,
+        code: str,
+    ) -> dict[str, Any]:
+        token_endpoint = metadata.get("token_endpoint")
+        if not isinstance(token_endpoint, str) or not token_endpoint:
+            raise make_discovery_error(cfg.auth_issuer, "缺少 token_endpoint")
+
+        try:
+            with self._http_factory(cfg.http_timeout_seconds) as client:
+                response = client.post(
+                    _rewrite_for_server(token_endpoint),
+                    data={
+                        "grant_type": "authorization_code",
+                        "client_id": flow.client_id,
+                        "code": code,
+                        "redirect_uri": flow.redirect_uri,
+                        "code_verifier": flow.code_verifier,
+                    },
+                    headers={"Accept": "application/json"},
+                )
+        except httpx.TimeoutException as exc:
+            raise make_auth_timeout_error(cfg.auth_issuer, str(exc)) from exc
+        except httpx.HTTPError as exc:
+            raise make_auth_unreachable_error(cfg.auth_issuer, str(exc)) from exc
+
+        if response.status_code >= 500:
+            _, desc = _safe_error_text(response)
+            raise make_auth_server_error(response.status_code, desc)
+
+        if response.status_code != 200:
+            oauth_err, desc = _safe_error_text(response)
+            if oauth_err in {"invalid_client", "unauthorized_client", "invalid_redirect_uri"}:
+                raise make_invalid_client_or_redirect_error(
+                    client_id=flow.client_id,
+                    redirect_uri=flow.redirect_uri,
+                    oauth_error=oauth_err,
+                    detail=desc,
+                )
+            raise make_token_exchange_error(f"{oauth_err}: {desc}".strip(": "))
+
+        try:
+            tokens = response.json()
+        except ValueError as exc:
+            raise make_token_exchange_error("令牌端点返回非 JSON 响应") from exc
+
+        if not isinstance(tokens, dict) or not isinstance(tokens.get("access_token"), str) or not tokens["access_token"]:
+            raise make_token_exchange_error("令牌响应缺少 access_token")
+        return tokens
+
+    def _verify_id_token(
+        self,
+        cfg: GenesisAuthConfig,
+        metadata: dict[str, Any],
+        id_token: Any,
+        expected_nonce: str,
+    ) -> dict[str, Any]:
+        if not isinstance(id_token, str) or not id_token:
+            raise make_id_token_error("认证中心未返回 id_token")
+
+        header, claims, signing_input, signature = _decode_jwt_parts(id_token)
+        jwks_uri = metadata.get("jwks_uri")
+        if isinstance(jwks_uri, str) and jwks_uri:
+            jwks = self._fetch_jwks(cfg, jwks_uri, force=False)
+            verified = _verify_jws_signature(header, signing_input, signature, jwks)
+            if not verified:
+                # Key rotation fallback: refresh JWKS once and retry verification.
+                jwks = self._fetch_jwks(cfg, jwks_uri, force=True)
+                verified = _verify_jws_signature(header, signing_input, signature, jwks)
+            if not verified:
+                raise make_id_token_error("ID Token 签名校验未通过")
+
+        expected_iss = str(metadata.get("issuer") or cfg.auth_issuer).rstrip("/")
+        actual_iss = str(claims.get("iss") or "").rstrip("/")
+        if actual_iss != expected_iss:
+            raise make_id_token_error(f"ID Token 签发方不匹配（期望 {expected_iss}）")
+
+        aud = claims.get("aud")
+        aud_list = [aud] if isinstance(aud, str) else (aud if isinstance(aud, list) else [])
+        if cfg.client_id not in aud_list:
+            raise make_id_token_error("ID Token 受众 (aud) 不包含当前客户端")
+
+        if claims.get("nonce") != expected_nonce:
+            raise make_id_token_error("ID Token 防重放标识 (nonce) 不匹配")
+
+        exp = claims.get("exp")
+        if not isinstance(exp, (int, float)) or time.time() > (float(exp) + _CLOCK_SKEW_SECONDS):
+            raise make_id_token_error("ID Token 已过期")
+
+        sub = claims.get("sub")
+        if not isinstance(sub, str) or not sub:
+            raise make_id_token_error("ID Token 缺少主体标识 (sub)")
+
+        return claims
+
+    def _build_user_profile(
+        self,
+        cfg: GenesisAuthConfig,
+        metadata: dict[str, Any],
+        id_claims: dict[str, Any],
+        access_token: str,
+    ) -> GenesisUserProfile:
+        merged: dict[str, Any] = dict(id_claims)
+        userinfo_ep = metadata.get("userinfo_endpoint")
+        if isinstance(userinfo_ep, str) and userinfo_ep:
+            try:
+                with self._http_factory(min(cfg.http_timeout_seconds, 5.0)) as client:
+                    resp = client.get(
+                        _rewrite_for_server(userinfo_ep),
+                        headers={
+                            "Authorization": f"Bearer {access_token}",
+                            "Accept": "application/json",
+                        },
+                    )
+                if resp.status_code == 200:
+                    extra = resp.json()
+                    if isinstance(extra, dict):
+                        merged.update(extra)
+            except Exception as exc:
+                logger.debug("Optional userinfo fetch skipped: %s", exc)
+
+        sub = str(merged.get("sub") or "")
+        username = str(merged.get("preferred_username") or merged.get("username") or "")
+        display_name = str(
+            merged.get("name")
+            or merged.get("nickname")
+            or username
+            or merged.get("email")
+            or (f"用户 {sub[:8]}" if sub else "启元用户")
+        )
+        email = str(merged.get("email") or "")
+        avatar_url = str(merged.get("picture") or merged.get("avatar_url") or "")
+        tenant_id = str(merged.get("tenant_id") or merged.get("org_id") or "")
+        tenant_name = str(merged.get("tenant_name") or merged.get("org_name") or "")
+        roles_raw = merged.get("roles")
+        roles = [str(role) for role in roles_raw] if isinstance(roles_raw, list) else []
+
+        base_profile = GenesisUserProfile(
+            sub=sub,
+            display_name=display_name,
+            username=username,
+            email=email,
+            avatar_url=avatar_url,
+            tenant_id=tenant_id,
+            tenant_name=tenant_name,
+            roles=roles,
+        )
+        return self._hydrate_profile_from_platform(cfg, access_token, base_profile)
+
+    def _hydrate_profile_from_platform(
+        self,
+        cfg: GenesisAuthConfig,
+        access_token: str,
+        fallback: GenesisUserProfile,
+    ) -> GenesisUserProfile:
+        """Fetch business profile (nickname, username, email, tenant) from Genesis Platform.
+
+        Genesis Auth intentionally issues minimal OIDC claims (sub only); business
+        identity lives in Genesis Platform's GET /api/v1/profile/me endpoint.
+        """
+        if not cfg.platform_base_url or not access_token:
+            return fallback
+        data: dict[str, Any] | None = None
+        headers = {
+            "Authorization": f"Bearer {access_token}",
+            "Accept": "application/json",
+        }
+        base = cfg.platform_base_url.rstrip("/")
+        # Prefer Worker Model Gateway /me (matches genesis-model-gateway audience),
+        # falling back to /api/v1/profile/me for platform-api audience tokens.
+        for endpoint in (f"{base}/api/model-gateway/v1/me", f"{base}/api/v1/profile/me"):
+            try:
+                with self._http_factory(min(cfg.http_timeout_seconds, 5.0)) as client:
+                    resp = client.get(_rewrite_for_server(endpoint), headers=headers)
+                if resp.status_code != 200:
+                    continue
+                payload = resp.json()
+                candidate = (
+                    payload.get("data")
+                    if isinstance(payload, dict) and isinstance(payload.get("data"), dict)
+                    else payload
+                )
+                if isinstance(candidate, dict):
+                    data = candidate
+                    break
+            except Exception as exc:
+                logger.debug("Optional platform profile hydration skipped for %s: %s", endpoint, exc)
+        if data is None:
+            return fallback
+
+        nickname = str(data.get("nickname") or "").strip()
+        username = str(data.get("username") or fallback.username or "").strip()
+        email = str(data.get("email") or fallback.email or "").strip()
+        display_name = nickname or username or email or fallback.display_name
+        raw_avatar = str(data.get("avatar_url") or fallback.avatar_url or "").strip()
+        if raw_avatar.startswith("/"):
+            avatar_url = f"{cfg.platform_base_url.rstrip('/')}{raw_avatar}"
+        else:
+            avatar_url = raw_avatar
+        tenant_id = str(data.get("tenant_id") or fallback.tenant_id or "").strip()
+        tenant_name = str(
+            data.get("tenant_name")
+            or data.get("organization_name")
+            or fallback.tenant_name
+            or ""
+        ).strip()
+        roles_raw = data.get("roles")
+        roles = [str(r) for r in roles_raw] if isinstance(roles_raw, list) else fallback.roles
+
+        return GenesisUserProfile(
+            sub=str(data.get("id") or fallback.sub),
+            display_name=display_name,
+            username=username,
+            email=email,
+            avatar_url=avatar_url,
+            tenant_id=tenant_id,
+            tenant_name=tenant_name,
+            roles=roles,
+        )
+
+    def _probe_platform_after_login(
+        self,
+        cfg: GenesisAuthConfig,
+        access_token: str,
+    ) -> tuple[bool, str, bool]:
+        """Probe Genesis Platform connectivity and Worker model gateway readiness."""
+        if not cfg.platform_base_url:
+            return False, "未配置启元平台地址", False
+        timeout = min(cfg.http_timeout_seconds, 4.0)
+        platform_ok = False
+        platform_msg = ""
+        gateway_ready = False
+
+        try:
+            with self._http_factory(timeout) as client:
+                health_resp = client.get(
+                    _rewrite_for_server(f"{cfg.platform_base_url}/api/v1/health"),
+                    headers={"Accept": "application/json"},
+                )
+                if health_resp.status_code < 400:
+                    platform_ok = True
+                    platform_msg = "启元平台连接正常"
+                else:
+                    platform_msg = f"启元平台健康检查返回 HTTP {health_resp.status_code}"
+
+                if platform_ok:
+                    gw_resp = client.get(
+                        _rewrite_for_server(f"{cfg.platform_base_url}/api/model-gateway/v1/models"),
+                        headers={
+                            "Authorization": f"Bearer {access_token}",
+                            "Accept": "application/json",
+                        },
+                    )
+                    if gw_resp.status_code == 200:
+                        gateway_ready = True
+                    elif gw_resp.status_code == 403:
+                        platform_msg = "启元平台已连接（企业模型网关权限待开通）"
+                    elif gw_resp.status_code == 401:
+                        platform_msg = "启元平台已连接（企业模型网关待接入）"
+        except httpx.TimeoutException:
+            platform_msg = "已登录启元账号，但连接启元平台超时"
+        except httpx.HTTPError:
+            platform_msg = "已登录启元账号，但暂无法连接到启元平台"
+        except Exception:
+            platform_msg = "已登录启元账号，平台状态待同步"
+
+        return platform_ok, platform_msg, gateway_ready
+
+    @staticmethod
+    def _parse_expires_in(value: Any) -> float:
+        try:
+            parsed = float(value)
+            return parsed if parsed > 0 else 0.0
+        except (TypeError, ValueError):
+            return 0.0
+
+
+_SERVICE_LOCK = threading.Lock()
+_DEFAULT_SERVICE: GenesisAuthService | None = None
+
+
+def get_genesis_auth_service() -> GenesisAuthService:
+    """Return process-wide singleton GenesisAuthService."""
+    global _DEFAULT_SERVICE
+    with _SERVICE_LOCK:
+        if _DEFAULT_SERVICE is None:
+            _DEFAULT_SERVICE = GenesisAuthService()
+        return _DEFAULT_SERVICE

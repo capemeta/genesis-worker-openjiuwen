@@ -33,10 +33,15 @@ import { isEnterprise } from '../../edition';
 import {
   formatSkillVersionLabel,
   isAdminManagedSkill,
+  isGenesisPlatformSkill,
   resolveSkillFileReference,
   shouldShowEnableSwitch,
   shouldShowSkillPublish,
 } from './skillPanelUtils';
+import {
+  formatGenesisBlockedReason,
+  type GenesisInstalledSkillStatus,
+} from '../../genesis/skills/genesisSkillsApi';
 import { buildSkillVersionOptions } from './skillVersionOptions';
 import type {
   EvolutionEntry,
@@ -182,6 +187,9 @@ export interface InstalledSkillDetailViewProps extends SkillDetailCommonProps {
   onGoToChat: (skillName: string, skillType?: string, resetAttachmentDrafts?: boolean) => void;
   /** "包含技能"成员：点击进成员详情 */
   onOpenPackMember: (memberName: string) => void;
+  /** Genesis Platform 组织技能的本地溯源与准入状态 */
+  genesisSkillStatus?: GenesisInstalledSkillStatus | null;
+  onUpgradeGenesisSkill?: (resourceId: string, versionId: string) => void;
 }
 
 export interface HubSkillDetailViewProps extends SkillDetailCommonProps {
@@ -394,10 +402,21 @@ export function SkillDetailView(props: SkillDetailViewProps) {
     onToggleSkillDisabled,
     onGoToChat,
     onOpenPackMember,
+    genesisSkillStatus,
+    onUpgradeGenesisSkill,
   } = props;
   const skillDisplayName = selectedSkill.display_name || selectedSkill.name;
   const uninstallPluginName = installedSkillMap.get(selectedSkill.name)?.plugin_name || selectedSkill.name;
   const uninstalling = actionTarget === `uninstall:${uninstallPluginName}`;
+  const isGenesisSkill = isGenesisPlatformSkill(selectedSkill) || Boolean(genesisSkillStatus);
+  const isGenesisBlocked = isGenesisSkill && genesisSkillStatus?.status === 'blocked';
+  const genesisLatest = genesisSkillStatus?.latest_version;
+  const hasGenesisUpgrade = Boolean(
+    isGenesisSkill &&
+      genesisSkillStatus?.resource_id &&
+      genesisLatest?.update_available &&
+      genesisLatest.version_id,
+  );
   // 当前详情技能是否为技能包（接口标记 skillpack，或技能名与所属插件名一致）
   const packPlugin = installedSkillMap.get(selectedSkill.name);
   const isPackSkill =
@@ -459,14 +478,26 @@ export function SkillDetailView(props: SkillDetailViewProps) {
           </svg>
         </button>
       ) : null,
-      tags:
-        selectedSkill.skill_type === 'swarm_skill'
+      tags: [
+        ...(selectedSkill.skill_type === 'swarm_skill'
           ? [t('skills.skillTypes.team')]
           : selectedSkill.skill_type === 'multimodal_skill'
             ? [t('skills.skillTypes.multimodal')]
             : selectedSkill.skill_type === 'skillpack'
               ? [t('skills.skillTypes.skillpack')]
-              : undefined,
+              : []),
+        ...(isGenesisSkill
+          ? [
+              genesisSkillStatus?.org_name ? `启元AI · ${genesisSkillStatus.org_name}` : '启元AI 组织',
+              '只读托管',
+              ...(isGenesisBlocked
+                ? [`已失效：${formatGenesisBlockedReason(genesisSkillStatus?.reason_code)}`]
+                : genesisSkillStatus?.status === 'pending_verify'
+                  ? ['任务启动时核验']
+                  : []),
+            ]
+          : []),
+      ],
     },
     /* 右侧：编辑/卸载见 adminManaged；启停见 showEnableSwitch；发布见 showPublish */
     <div className="flex items-center flex-shrink-0">
@@ -487,9 +518,8 @@ export function SkillDetailView(props: SkillDetailViewProps) {
             <>
               <div className="fixed inset-0 z-40" onClick={() => setDetailMenuOpen(false)} />
               <div className="dropdown-menu">
-                {/* 统一资产导出一期仅接入 skill 适配器：skillpack 详情隐藏导出入口，
-                    避免必定返回 ASSET_EXPORT_FORBIDDEN。 */}
-                {selectedSkill.skill_type !== 'skillpack' ? (
+                {/* 统一资产导出一期仅接入 skill 适配器：skillpack 与组织托管技能隐藏导出入口 */}
+                {selectedSkill.skill_type !== 'skillpack' && !isGenesisSkill ? (
                   <button
                     onClick={
                       exportingSkill
@@ -506,21 +536,23 @@ export function SkillDetailView(props: SkillDetailViewProps) {
                     {t('skills.actions.exportSkill')}
                   </button>
                 ) : null}
-                <button
-                  onClick={
-                    selectedSkill.enabled !== false
-                      ? () => {
-                          setDetailMenuOpen(false);
-                          onEditSkill(selectedSkill.name, selectedSkill.skill_type);
-                        }
-                      : undefined
-                  }
-                  disabled={selectedSkill.enabled === false}
-                  className="flex items-center w-full px-3 py-2 text-sm text-left text-text hover:bg-secondary disabled:opacity-40 disabled:cursor-not-allowed"
-                  data-testid="skill-panel-my-detail-menu-edit"
-                >
-                  {t('skills.actions.edit')}
-                </button>
+                {!isGenesisSkill ? (
+                  <button
+                    onClick={
+                      selectedSkill.enabled !== false
+                        ? () => {
+                            setDetailMenuOpen(false);
+                            onEditSkill(selectedSkill.name, selectedSkill.skill_type);
+                          }
+                        : undefined
+                    }
+                    disabled={selectedSkill.enabled === false}
+                    className="flex items-center w-full px-3 py-2 text-sm text-left text-text hover:bg-secondary disabled:opacity-40 disabled:cursor-not-allowed"
+                    data-testid="skill-panel-my-detail-menu-edit"
+                  >
+                    {t('skills.actions.edit')}
+                  </button>
+                ) : null}
                 <button
                   onClick={
                     uninstalling
@@ -560,14 +592,24 @@ export function SkillDetailView(props: SkillDetailViewProps) {
           </span>
         </div>
       ) : null}
+      {hasGenesisUpgrade && genesisSkillStatus?.resource_id && genesisLatest ? (
+        <button
+          type="button"
+          onClick={() => onUpgradeGenesisSkill?.(genesisSkillStatus.resource_id!, genesisLatest.version_id)}
+          className="ml-3 flex items-center justify-center rounded-[16px] px-3 h-8 text-sm text-text-inverse bg-control-emphasis hover:opacity-85 whitespace-nowrap"
+          data-testid="skill-panel-my-detail-genesis-upgrade-btn"
+        >
+          升级至 v{genesisLatest.version_label}
+        </button>
+      ) : null}
       {/* 去试试 */}
       <button
         onClick={
-          selectedSkill.enabled !== false
+          selectedSkill.enabled !== false && !isGenesisBlocked
             ? () => onGoToChat(selectedSkill.name, selectedSkill.skill_type, true)
             : undefined
         }
-        disabled={selectedSkill.enabled === false}
+        disabled={selectedSkill.enabled === false || isGenesisBlocked}
         className={`${showEnableSwitch || !adminManaged ? 'ml-6' : 'ml-0'} flex items-center justify-center rounded-[16px] text-sm text-control-emphasis bg-card border border-control-emphasis hover:bg-secondary/30 whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed`}
         style={{ width: '96px', height: '32px' }}
         data-testid={`${tid}-go-try-btn`}

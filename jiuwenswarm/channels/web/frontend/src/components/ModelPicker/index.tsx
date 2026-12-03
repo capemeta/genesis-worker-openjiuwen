@@ -13,9 +13,15 @@ import { getVendorLabel } from '../../features/settings/modules/models/ModelProv
 import {
   formatModelMetadata,
   getModelDisplayName,
+  getModelVendorLabel,
 } from '../../features/settings/modules/models/modelPresentation';
 import { ModelProviderIcon } from '../ModelProviderIcon';
 import ModelGroupIcon from '../../assets/model-group.svg?react';
+import { FEATURE_UPSTREAM_FREE_MODELS } from '../../featureFlags';
+import { GENESIS_LOGO_URL } from '../../genesis/brandConfig';
+import { useGenesisAuthStore } from '../../genesis/auth/useGenesisAuthStore';
+import { GENESIS_PLATFORM_MODEL_SOURCE } from '../../genesis/models/genesisModelsApi';
+import { useGenesisModelsStore } from '../../genesis/models/useGenesisModelsStore';
 
 export type ModelPickerPresentation = {
   triggerPrefix?: ReactNode;
@@ -98,6 +104,10 @@ export default function ModelPicker({
     [allModels, excludeFreeModels],
   );
   const campaign = useFreeModelsCampaign();
+  const genesisAuthenticated = useGenesisAuthStore((state) => state.authenticated);
+  const genesisOrgName = useGenesisAuthStore((state) => state.session?.user.tenant_name ?? '');
+  const openGenesisLoginDialog = useGenesisAuthStore((state) => state.openLoginDialog);
+  const genesisCatalogOrgName = useGenesisModelsStore((state) => state.tenantName);
   const { tooltip, handlers } = useAdaptiveTooltip();
   const { tooltip: optionTooltip, handlers: optionTooltipHandlers } = useAdaptiveTooltip({
     placement: 'right',
@@ -116,12 +126,21 @@ export default function ModelPicker({
       ? (catalogModels.find((model) => model.model_id === selection.id) ??
         models.find((model) => model.model_id === selection.id))
       : models.find((model) => model.model_name === value);
+  const genesisPlatformModels = models.filter((model) => model.source === GENESIS_PLATFORM_MODEL_SOURCE);
+  const enterpriseModels = genesisPlatformModels.filter(
+    (model) => model.genesis_meta?.resource_scope !== 'user',
+  );
+  const personalCloudModels = genesisPlatformModels.filter(
+    (model) => model.genesis_meta?.resource_scope === 'user',
+  );
   const freeModels = models.filter((model) => model.is_free === true);
   const enabledGroups = includeModelGroups
     ? modelGroups.filter((group) => group.enabled !== false && Boolean(group.model_group_id))
     : [];
   const selectionLabel = getModelSelectionLabel(selection, catalogModels, modelGroups);
-  const configuredModels = models.filter((model) => model.is_free !== true);
+  const configuredModels = models.filter(
+    (model) => model.is_free !== true && model.source !== GENESIS_PLATFORM_MODEL_SOURCE,
+  );
   const planModelGroups = useMemo(() => {
     const byPlan = new Map<string, PlanModelGroup>();
     configuredModels.filter(isNestedPlanModel).forEach((model) => {
@@ -146,7 +165,38 @@ export default function ModelPicker({
       : selected
         ? getModelDisplayName(selected)
         : selectionLabel || value || t('chat.modelSelector.placeholder'));
+  const selectedVendorLabel =
+    !unavailableSelectionLabel && selected && selection?.type !== 'model_group'
+      ? getModelVendorLabel(selected, t)
+      : null;
+  const selectedIsGenesis = Boolean(
+    !unavailableSelectionLabel &&
+      selected &&
+      selection?.type !== 'model_group' &&
+      selected.source === GENESIS_PLATFORM_MODEL_SOURCE,
+  );
+  const showTriggerVendor = Boolean(
+    selectedVendorLabel &&
+      !displayLabel.toLowerCase().includes(selectedVendorLabel.toLowerCase()),
+  );
+  const resolvedOrgName = (genesisCatalogOrgName || genesisOrgName).trim();
   const groups = [
+    {
+      id: 'enterprise',
+      label: resolvedOrgName
+        ? t('genesis.models.pickerGroupOrgWithName', { org: resolvedOrgName })
+        : t('genesis.models.pickerGroupOrg'),
+      models: enterpriseModels,
+      modelGroups: [] as ModelGroup[],
+      alwaysShow: false,
+    },
+    {
+      id: 'personalCloud',
+      label: t('genesis.models.pickerGroupPersonal'),
+      models: personalCloudModels,
+      modelGroups: [] as ModelGroup[],
+      alwaysShow: false,
+    },
     {
       id: 'free',
       label: t('chat.modelSelector.free'),
@@ -170,6 +220,11 @@ export default function ModelPicker({
     },
   ];
   const showFreeModelsCta = !excludeFreeModels && campaign.state !== 'off' && freeModels.length === 0;
+  const showGenesisLoginCta =
+    !excludeFreeModels &&
+    !FEATURE_UPSTREAM_FREE_MODELS &&
+    !genesisAuthenticated &&
+    genesisPlatformModels.length === 0;
 
   useEffect(() => {
     if (disabled) {
@@ -283,7 +338,7 @@ export default function ModelPicker({
 
   const catalog = (
     <>
-      {models.length === 0 && enabledGroups.length === 0 && !showFreeModelsCta && (
+      {models.length === 0 && enabledGroups.length === 0 && !showFreeModelsCta && !showGenesisLoginCta && (
         <div className="px-2 py-2 text-xs text-text-muted" role="status" data-testid={`${testIdPrefix}-empty`}>
           {t('chat.modelSelector.empty')}
         </div>
@@ -294,18 +349,63 @@ export default function ModelPicker({
             group.alwaysShow ||
             group.models.length > 0 ||
             group.modelGroups.length > 0 ||
+            (group.id === 'enterprise' && showGenesisLoginCta) ||
             (group.id === 'configured' && planModelGroups.length > 0) ||
             (group.id === 'free' && showFreeModelsCta),
         )
-        .map((group) => (
+        .map((group) => {
+          const isGenesisGroup = group.id === 'enterprise' || group.id === 'personalCloud';
+          return (
           <Fragment key={group.id}>
             <div
-              className="model-select__section-header"
+              className={clsx(
+                'model-select__section-header',
+                isGenesisGroup && 'model-select__section-header--genesis',
+              )}
               data-testid={`${testIdPrefix}-section-header`}
               data-variant={group.id}
             >
-              {group.label}
+              {isGenesisGroup ? (
+                <img
+                  src={GENESIS_LOGO_URL}
+                  alt=""
+                  className="model-select__genesis-logo"
+                  aria-hidden="true"
+                />
+              ) : null}
+              <span>{group.label}</span>
             </div>
+            {group.id === 'enterprise' && showGenesisLoginCta && (
+              <button
+                type="button"
+                className="model-select__free-cta model-select__genesis-cta"
+                data-testid={`${testIdPrefix}-genesis-login-cta`}
+                onClick={() => {
+                  setOpen(false);
+                  openGenesisLoginDialog('login');
+                }}
+              >
+                <span className="model-select__free-cta-main">
+                  <img
+                    src={GENESIS_LOGO_URL}
+                    alt=""
+                    className="model-select__genesis-logo"
+                    aria-hidden="true"
+                  />
+                  <span className="chat-mode-select__label">{t('genesis.models.pickerLoginCta')}</span>
+                </span>
+                <svg
+                  className="model-select__free-cta-chevron"
+                  viewBox="0 0 20 20"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={1.8}
+                  aria-hidden="true"
+                >
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M8 5l4 5-4 5" />
+                </svg>
+              </button>
+            )}
             {group.id === 'free' && showFreeModelsCta && (
               <button
                 type="button"
@@ -439,6 +539,7 @@ export default function ModelPicker({
                 ? isSameSelection(selection, modelSelection)
                 : model === selected && selection?.type !== 'model_group';
               const displayName = getModelDisplayName(model);
+              const vendorLabel = getModelVendorLabel(model, t);
               const metadata = formatModelMetadata(model, t);
               return (
                 <button
@@ -465,6 +566,25 @@ export default function ModelPicker({
                     >
                       {displayName}
                     </span>
+                    {model.source === GENESIS_PLATFORM_MODEL_SOURCE ? (
+                      <span
+                        className="model-select__genesis-tag"
+                        title={metadata}
+                      >
+                        <img
+                          src={GENESIS_LOGO_URL}
+                          alt=""
+                          className="model-select__genesis-tag-logo"
+                          aria-hidden="true"
+                        />
+                        {t('genesis.models.pickerBadge')}
+                      </span>
+                    ) : null}
+                    {vendorLabel ? (
+                      <span className="model-select__vendor-tag" title={vendorLabel}>
+                        {vendorLabel}
+                      </span>
+                    ) : null}
                   </span>
                   {active && (
                     <svg
@@ -482,7 +602,8 @@ export default function ModelPicker({
               );
             })}
           </Fragment>
-        ))}
+          );
+        })}
       {onAddModel && !hideAddModel && (
         <button
           type="button"
@@ -557,6 +678,20 @@ export default function ModelPicker({
           >
             {displayLabel}
           </span>
+          {selectedIsGenesis ? (
+            <span className="model-select__trigger-genesis" data-testid={`${testIdPrefix}-genesis-badge`}>
+              <img
+                src={GENESIS_LOGO_URL}
+                alt=""
+                className="model-select__genesis-tag-logo"
+                aria-hidden="true"
+              />
+              {t('genesis.models.pickerBadge')}
+            </span>
+          ) : null}
+          {showTriggerVendor && selectedVendorLabel ? (
+            <span className="model-select__trigger-vendor">{selectedVendorLabel}</span>
+          ) : null}
         </span>
         {!disabled && (
           <svg

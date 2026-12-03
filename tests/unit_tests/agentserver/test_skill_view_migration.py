@@ -685,3 +685,89 @@ def test_config_seed_alone_still_wins_over_a_later_config_seed(tmp_path, openjiu
     test_logger.info("first=%s second=%s", first.allow, second.allow)
     assert second.allow == ["skill-a"]
     assert second.authority == AUTHORITY_SEED
+
+
+@pytest.mark.parametrize("layout", ["predefined", "dynamic", "legacy"])
+def test_migration_accepts_managed_member_links_under_teams_home(openjiuwen_home, tmp_path, layout):
+    """openJiuWen binds predefined/dynamic member dirs via links/junctions under teams_home."""
+    library = _make_library(tmp_path, ["skill-a", "skill-b"])
+    teams_home = get_agent_teams_home()
+    member_name = "delivery_reviewer"
+    if layout == "predefined":
+        real_dir = teams_home / "jiuwen_team_members" / member_name
+    elif layout == "dynamic":
+        real_dir = teams_home / "jiuwen_team_members" / f"{TEAM_NAME}#{member_name}"
+    else:
+        real_dir = teams_home / member_name
+    real_dir.mkdir(parents=True, exist_ok=True)
+    _make_legacy_view(real_dir / "skills", library, ["skill-a"])
+
+    member_link = teams_home / TEAM_NAME / "workspaces" / f"{member_name}_workspace"
+    _make_directory_link(member_link, real_dir)
+
+    # Second team sharing the same predefined directory must remain idempotent and safe.
+    if layout == "predefined":
+        second_link = teams_home / "second_team" / "workspaces" / f"{member_name}_workspace"
+        _make_directory_link(second_link, real_dir)
+
+    migrated = migrate_team_skill_views(library_dir=library, strict=True)
+
+    assert migrated == 1
+    assert not (real_dir / "skills").exists()
+    document = read_skill_visibility(
+        member_skill_visibility_path(TEAM_NAME, member_name),
+        scope=SCOPE_MEMBER,
+        entity_id=member_name,
+    )
+    assert document.allow == ["skill-a"]
+    assert document.authority == AUTHORITY_MIGRATION
+    # Second run with no legacy view left succeeds cleanly under strict=True.
+    assert migrate_team_skill_views(library_dir=library, strict=True) == 0
+
+
+@pytest.mark.parametrize("bad_target", ["teams_root", "members_root", "other_team", "other_member"])
+def test_migration_rejects_unmanaged_internal_member_links(openjiuwen_home, tmp_path, bad_target):
+    """Links pointing inside teams_home to unmanaged targets must still be rejected."""
+    library = _make_library(tmp_path, ["skill-a"])
+    teams_home = get_agent_teams_home()
+    targets = {
+        "teams_root": teams_home,
+        "members_root": teams_home / "jiuwen_team_members",
+        "other_team": teams_home / "other_team" / "team-workspace",
+        "other_member": teams_home / "jiuwen_team_members" / "someone_else",
+    }
+    target = targets[bad_target]
+    target.mkdir(parents=True, exist_ok=True)
+    member_link = teams_home / TEAM_NAME / "workspaces" / f"{MEMBER_NAME}_workspace"
+    _make_directory_link(member_link, target)
+
+    with pytest.raises(ValueError, match="linked Team migration path"):
+        migrate_team_skill_views(library_dir=library, strict=True)
+    assert migrate_team_skill_views(library_dir=library) == 0
+
+
+def test_migration_rejects_linked_jiuwen_team_members_root(openjiuwen_home, tmp_path):
+    """If jiuwen_team_members itself is replaced by an external link, reject it."""
+    library = _make_library(tmp_path, ["skill-a"])
+    teams_home = get_agent_teams_home()
+    outside = tmp_path / "outside_members"
+    (outside / MEMBER_NAME).mkdir(parents=True, exist_ok=True)
+    _make_directory_link(teams_home / "jiuwen_team_members", outside)
+    member_link = teams_home / TEAM_NAME / "workspaces" / f"{MEMBER_NAME}_workspace"
+    _make_directory_link(member_link, teams_home / "jiuwen_team_members" / MEMBER_NAME)
+
+    with pytest.raises(ValueError, match="linked Team migration path"):
+        migrate_team_skill_views(library_dir=library, strict=True)
+
+
+def test_migration_skips_dangling_managed_member_link(openjiuwen_home, tmp_path):
+    """A dangling link whose target was a managed member dir under jiuwen_team_members does not block startup."""
+    library = _make_library(tmp_path, ["skill-a"])
+    teams_home = get_agent_teams_home()
+    real_dir = teams_home / "jiuwen_team_members" / MEMBER_NAME
+    real_dir.mkdir(parents=True, exist_ok=True)
+    member_link = teams_home / TEAM_NAME / "workspaces" / f"{MEMBER_NAME}_workspace"
+    _make_directory_link(member_link, real_dir)
+    real_dir.rmdir()
+
+    assert migrate_team_skill_views(library_dir=library, strict=True) == 0

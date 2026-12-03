@@ -1,12 +1,13 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-theme="default" data-color-mode="light">
+<html lang="zh-CN" data-theme="genesis" data-color-mode="light">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="icon" type="image/svg+xml" href="/genesis/favicon.svg" />
+    <link rel="alternate icon" type="image/png" href="/genesis/favicon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#f5f7f9" />
+    <meta name="theme-color" content="#f4f7fc" />
     <meta name="workswarm-iframe-host-isolation" content="__JIUWEN_IFRAME_HOST_ISOLATION_VALUE__" />
-    <title>WorkSwarm</title>
+    <title>启元AI Worker</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <!--
@@ -16,21 +17,30 @@
     -->
     <style>
       #workswarm-neutral { position: fixed; inset: 0; z-index: 2147483646; display: flex; flex-direction: column;
-        align-items: center; justify-content: center; gap: 24px; background: #0f172a; color: #f1f5f9;
-        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        align-items: center; justify-content: center; gap: 22px;
+        background: radial-gradient(circle at 50% 35%, #16254a 0%, #0b1222 72%); color: #f8fafc;
+        font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Segoe UI', Roboto, sans-serif;
         animation: workswarm-neutral-timeout 0s linear 20s forwards; }
-      #workswarm-neutral img { width: 64px; height: 64px; border-radius: 16px; object-fit: contain; }
-      #workswarm-neutral .workswarm-neutral__name { font-size: 22px; font-weight: 700; letter-spacing: -0.3px; }
+      #workswarm-neutral img { width: 64px; height: 64px; border-radius: 16px; object-fit: contain;
+        box-shadow: 0 8px 28px rgba(37, 99, 235, 0.32); }
+      #workswarm-neutral .workswarm-neutral__brand { display: flex; align-items: center; gap: 8px; }
+      #workswarm-neutral .workswarm-neutral__name { font-size: 22px; font-weight: 700; letter-spacing: -0.2px; color: #f8fafc; }
+      #workswarm-neutral .workswarm-neutral__badge { font-size: 11px; font-weight: 600; letter-spacing: 0.08em;
+        padding: 3px 8px; border-radius: 9999px; background: rgba(59, 130, 246, 0.22); color: #93c5fd;
+        border: 1px solid rgba(96, 165, 250, 0.35); }
       #workswarm-neutral .workswarm-neutral__spinner { width: 32px; height: 32px; border-radius: 50%;
-        border: 3px solid rgba(148, 163, 184, 0.2); border-top-color: #60a5fa; animation: workswarm-neutral-spin 1.5s linear infinite; }
+        border: 3px solid rgba(148, 163, 184, 0.2); border-top-color: #3b82f6; animation: workswarm-neutral-spin 1.2s linear infinite; }
       @keyframes workswarm-neutral-spin { to { transform: rotate(360deg); } }
       @keyframes workswarm-neutral-timeout { to { visibility: hidden; } }
     </style>
   </head>
   <body>
     <div id="workswarm-neutral" aria-hidden="true">
-      <img src="/logo.svg" alt="" />
-      <div class="workswarm-neutral__name">WorkSwarm</div>
+      <img src="/genesis/logo@128x128.png" alt="" />
+      <div class="workswarm-neutral__brand">
+        <div class="workswarm-neutral__name">启元AI</div>
+        <span class="workswarm-neutral__badge">WORKER</span>
+      </div>
       <div class="workswarm-neutral__spinner"></div>
     </div>
     <script>
@@ -60,7 +70,7 @@
           }
           var logo = asset(identity.logo);
           if (logo && image) {
-            image.onerror = function () { image.onerror = null; image.src = '/logo.svg'; };
+            image.onerror = function () { image.onerror = null; image.src = '/genesis/logo@128x128.png'; };
             image.src = logo;
           }
           var favicon = asset(identity.favicon);

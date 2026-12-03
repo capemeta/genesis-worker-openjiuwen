@@ -22,6 +22,7 @@ await i18next.use(initReactI18next).init({
 const { MarketplaceView } = await import('../node_modules/.cache/skill-marketplace/MarketplaceView.mjs');
 const {
   canUploadLocalSkill,
+  getSourceLabel,
   groupMarketplaceSkills,
   isUploadedSkill,
   resolveSkillFileReference,
@@ -109,4 +110,49 @@ test('上传安装的技能隐藏发布入口，普通本地技能不受影响',
     shouldShowSkillPublish({ source_type: 'user', source: 'local', origin: 'local:demo' }, true),
     true,
   );
+});
+
+test('curated_local skills render inside Featured Skills with dedicated Genesis Curated source label', async () => {
+  const curated = {
+    asset_id: 'curated:official-doc-writer',
+    identifier: 'official-doc-writer',
+    name: 'official-doc-writer',
+    display_name: '公文写作',
+    short_desc: '公文写作与国标排版助手',
+    plugin_type: 'skill',
+    skill_type: 'skill',
+    source: 'curated_local',
+    tags: ['公文写作', '国标排版'],
+  };
+  assert.equal(
+    getSourceLabel('curated_local', (k) => (k === 'skills.source.curatedLocal' ? '启元精选' : k)),
+    '启元精选',
+  );
+
+  const root = createRoot(document.getElementById('root'));
+  try {
+    await act(async () => root.render(React.createElement(MarketplaceView, {
+      marketplaceSubView: 'list',
+      teamSkills: [],
+      featuredSkills: [curated, skill],
+      hubTeamMore: [],
+      hubSkillMore: [curated, skill],
+      hubSkills: [curated],
+      hubLoading: false,
+      hubMoreLoading: false,
+      searchKeyword: '',
+      marketplaceCategory: 'all',
+      onSelectHubSkill: () => {},
+      renderHubSkillAction: () => ({}),
+      onCategoryChange: () => {},
+      onOpenMore: () => {},
+      onBackFromMore: () => {},
+    })));
+    const cards = [...document.querySelectorAll('[data-testid="skill-panel-hub-card"]')];
+    assert.equal(cards.length, 2);
+    assert.match(cards[0].textContent, /公文写作/);
+    assert.match(cards[0].textContent, /Source: Genesis Curated/);
+  } finally {
+    await act(async () => root.unmount());
+  }
 });

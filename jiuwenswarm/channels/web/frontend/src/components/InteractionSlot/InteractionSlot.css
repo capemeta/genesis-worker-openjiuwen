@@ -14,9 +14,9 @@
   to { opacity: 1; transform: translateY(0); }
 }
 
-/* 授权条：页签式吸附输入框顶部（对齐「当前无进行中的活动」的连体样式） */
+/* 授权条：页签式吸附输入框顶部，左右轻收对齐输入框顶部直线段 */
 .interaction-slot--attached {
-  width: calc(100% - 48px);
+  width: calc(100% - 24px);
   margin: 0 auto -1px;
   position: relative;
   z-index: 2;
@@ -28,129 +28,175 @@
 
 .auth-prompt {
   border: 1px solid var(--color-border-default);
-  border-radius: 14px;
+  border-radius: 16px;
   background: var(--color-surface-card);
   box-shadow: var(--effect-interaction-shadow);
   /* 不裁剪：hover 气泡已 portal 到 body；圆角靠子元素自身处理 */
 }
 
-/* 吸附模式：只圆上两角，底边与输入框贴合；去浮卡投影，改接缝高光；
-   底色用浅灰 token，与纯白输入框拉开一档层次 */
+/* 吸附模式：只圆上两角，底边与输入框自然衔接成一体化的审批停靠抽屉 */
 .interaction-slot--attached .auth-prompt {
-  border-radius: 18px 18px 0 0;
+  border-radius: 16px 16px 0 0;
   border-color: var(--color-chat-composer-border, var(--color-border-default));
-  /* 比输入框正文稍深一档，保持吸附区域层次。 */
-  background-color: var(--color-action-secondary);
+  border-bottom-color: transparent;
+  background-color: var(--color-surface-card);
   background-image: linear-gradient(
-    rgba(var(--color-surface-card-rgb), 0.5),
-    rgba(var(--color-surface-card-rgb), 0.5)
+    180deg,
+    rgba(var(--color-feedback-warning-rgb), 0.045) 0%,
+    rgba(var(--color-surface-card-rgb), 0) 56px
   );
-  box-shadow: var(--effect-interaction-attached-highlight);
+  box-shadow:
+    var(--effect-interaction-attached-highlight),
+    var(--effect-interaction-shadow);
   padding-bottom: 1px;
 }
 
-/* 顶部行：标题（左）+ 动作按钮（右）；整行可点击展开/收起 */
+/* 顶部行：安全徽章 + 完整标题（左）+ 展开/收起控制（右）；整行可点击展开/收起 */
 .auth-prompt__bar {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 12px;
-  padding: 11px 16px 8px;
+  padding: 12px 16px 10px;
+  border-radius: 15px 15px 0 0;
   cursor: pointer;
   outline: none;
+  user-select: none;
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+
+.auth-prompt__bar:hover {
+  background: rgba(var(--color-text-primary-rgb), 0.025);
 }
 
 .auth-prompt__bar:focus-visible {
-  box-shadow: inset 0 0 0 2px rgba(var(--color-action-primary-rgb), 0.3);
-  border-radius: 12px;
+  box-shadow: inset 0 0 0 2px rgba(var(--color-action-primary-rgb), 0.35);
 }
 
 .auth-prompt__head {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 9px;
   flex: 1 1 auto;
   min-width: 0;
   color: var(--color-text-strong);
 }
 
+.auth-prompt__badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  background: var(--color-feedback-warning-subtle);
+  color: var(--color-feedback-warning);
+  flex: 0 0 auto;
+}
+
 .auth-prompt__icon {
-  color: var(--color-action-primary);
+  color: currentColor;
   flex: 0 0 auto;
 }
 
 .auth-prompt__title {
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 600;
+  line-height: 1.4;
+  color: var(--color-text-strong);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .auth-prompt__count {
-  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: var(--radius-full);
+  background: var(--color-surface-muted);
+  font-size: 11.5px;
+  font-weight: 600;
   color: var(--color-text-secondary);
   flex: 0 0 auto;
 }
 
-.auth-prompt__chevron {
+.auth-prompt__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: var(--radius-sm);
   color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 500;
   flex: 0 0 auto;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+.auth-prompt__bar:hover .auth-prompt__toggle {
+  background: var(--color-surface-hover);
+  color: var(--color-text-strong);
+}
+
+.auth-prompt__toggle-label {
+  line-height: 1;
+}
+
+.auth-prompt__chevron {
+  color: currentColor;
+  flex: 0 0 auto;
+  transition: transform var(--duration-normal) var(--ease-out);
 }
 
 .auth-prompt__chevron--open {
   transform: rotate(180deg);
 }
 
-.auth-prompt__actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex: 0 0 auto;
+/* 中间审阅槽：独立浅色微描边内容盒，命令/路径自动使用等宽字体 */
+.auth-prompt__surface {
+  position: relative;
+  margin: 0 16px;
+  border: 1px solid var(--color-border-default);
+  border-radius: 10px;
+  background: var(--color-surface-muted);
+  transition:
+    border-color var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out);
 }
 
-.auth-prompt__action-wrap {
-  display: inline-flex;
-}
-
-.auth-prompt__btn {
-  height: 30px;
-  padding: 0 14px;
-  border-radius: 999px;
-  border: 1px solid var(--color-text-strong);
-  background: transparent;
-  color: var(--color-text-strong);
-  font-size: 13px;
-  font-weight: 500;
+.auth-prompt__surface--collapsed {
   cursor: pointer;
-  white-space: nowrap;
 }
 
-.auth-prompt__btn:disabled {
-  opacity: 0.55;
-  cursor: default;
+.auth-prompt__surface--collapsed:hover {
+  border-color: var(--color-border-strong);
+  background: rgba(var(--color-surface-muted-rgb), 0.72);
 }
 
-/* Rejection keeps its danger tone alongside neutral approval outlines. */
-.auth-prompt__btn--reject {
-  border-color: var(--color-feedback-danger);
-  color: var(--color-feedback-danger);
-  padding: 0 8px;
+.auth-prompt__surface--expanded {
+  background: var(--color-surface-page);
 }
 
-/* Keep button colors stable on hover; explanatory tooltips remain available. */
-.auth-prompt__btn:hover:not(:disabled),
-.auth-prompt__btn:active:not(:disabled) {
-  background: transparent;
-}
-
-/* 正文：markdown 渲染（展开态用 Tailwind prose）；收起态只显示渲染后的首行 */
+/* 正文：markdown 渲染（展开态用 Tailwind prose）；收起态允许最多 2 行自然折行 */
 .auth-prompt__body {
-  padding: 0 16px 12px;
+  padding: 10px 40px 10px 12px;
   font-size: 13px;
   color: var(--color-text-primary);
   line-height: 1.6;
-  max-height: 46vh;
+  max-height: 44vh;
   overflow-y: auto;
+}
+
+.auth-prompt__surface--mono .auth-prompt__body {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .auth-prompt__body-item + .auth-prompt__body-item {
@@ -168,13 +214,174 @@
 
 .auth-prompt__body--collapsed {
   overflow: hidden;
+  max-height: none;
 }
 
 .auth-prompt__body--collapsed p {
   margin: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.auth-prompt__body code {
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+}
+
+/* 一键复制按钮：轻盈停靠在审阅槽右上角 */
+.auth-prompt__copy {
+  position: absolute;
+  top: 7px;
+  right: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  opacity: 0.72;
+  transition:
+    opacity var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+.auth-prompt__surface:hover .auth-prompt__copy,
+.auth-prompt__copy:focus-visible,
+.auth-prompt__copy--copied {
+  opacity: 1;
+}
+
+.auth-prompt__copy:hover {
+  background: var(--color-surface-card);
+  border-color: var(--color-border-default);
+  color: var(--color-text-strong);
+}
+
+.auth-prompt__copy:focus-visible {
+  box-shadow: var(--effect-focus-ring);
+}
+
+.auth-prompt__copy--copied,
+.auth-prompt__copy--copied:hover {
+  background: var(--color-feedback-success-subtle);
+  border-color: var(--color-border-success);
+  color: var(--color-feedback-success);
+}
+
+/* 底部独立操作栏：拒绝居左防误触，允许组居右且按安全主次分层 */
+.auth-prompt__footer {
+  padding: 12px 16px 14px;
+}
+
+.auth-prompt__actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 100%;
+}
+
+.auth-prompt__action-wrap {
+  display: inline-flex;
+}
+
+/* 拒绝按钮物理推至最左侧，与右侧授权按钮区拉开安全距离 */
+.auth-prompt__action-wrap--reject {
+  margin-right: auto;
+}
+
+.auth-prompt__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 9px;
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-surface-card);
+  color: var(--color-text-primary);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
   white-space: nowrap;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out),
+    transform 100ms var(--ease-out);
+}
+
+.auth-prompt__btn:hover:not(:disabled) {
+  background: var(--color-surface-hover);
+  border-color: var(--color-border-hover);
+  color: var(--color-text-strong);
+}
+
+.auth-prompt__btn:active:not(:disabled) {
+  transform: translateY(0.5px);
+}
+
+.auth-prompt__btn:focus-visible {
+  box-shadow: var(--effect-focus-ring);
+}
+
+.auth-prompt__btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* 默认推荐的最小权限操作（本次允许）：实心品牌主按钮 */
+.auth-prompt__btn--allow-once {
+  background: var(--color-action-primary);
+  border-color: var(--color-action-primary);
+  color: var(--color-action-primary-text);
+  font-weight: 600;
+  padding: 0 16px;
+  box-shadow: var(--effect-button-primary-shadow);
+}
+
+.auth-prompt__btn--allow-once:hover:not(:disabled) {
+  background: var(--color-action-primary-hover);
+  border-color: var(--color-action-primary-hover);
+  color: var(--color-action-primary-text);
+}
+
+/* 拒绝按钮：克制的危险语义描边，hover 呈现柔和红底 */
+.auth-prompt__btn--reject {
+  border-color: var(--color-border-danger);
+  background: var(--color-surface-card);
+  color: var(--color-feedback-danger);
+}
+
+.auth-prompt__btn--reject:hover:not(:disabled) {
+  background: var(--color-feedback-danger-subtle);
+  border-color: var(--color-feedback-danger);
+  color: var(--color-feedback-danger);
+}
+
+.auth-prompt__btn-spinner {
+  animation: auth-prompt-spin 0.8s linear infinite;
+  flex: 0 0 auto;
+}
+
+@keyframes auth-prompt-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
 }
 
 /* hover 说明气泡：portal 到 body，fixed 定位，最上层 */
@@ -183,8 +390,8 @@
   transform: translate(-50%, -100%);
   z-index: 2000;
   width: max-content;
-  max-width: 260px;
-  padding: 7px 10px;
+  max-width: 268px;
+  padding: 7px 11px;
   border-radius: 8px;
   background: var(--color-surface-popover);
   border: 1px solid var(--color-border-default);
@@ -202,6 +409,23 @@
 @keyframes auth-tip-fade {
   from { opacity: 0; transform: translate(-50%, calc(-100% + 4px)); }
   to { opacity: 1; transform: translate(-50%, -100%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .interaction-slot,
+  .auth-tip-portal,
+  .auth-prompt__btn-spinner {
+    animation: none;
+  }
+
+  .auth-prompt__bar,
+  .auth-prompt__toggle,
+  .auth-prompt__chevron,
+  .auth-prompt__surface,
+  .auth-prompt__copy,
+  .auth-prompt__btn {
+    transition: none;
+  }
 }
 
 /* ===========================

@@ -70,6 +70,12 @@ interface Window {
       describe_local_files?: (
         paths: string[],
       ) => Promise<Array<Record<string, unknown>>> | Array<Record<string, unknown>>;
+      open_local_file?: (
+        filePath: string,
+      ) => Promise<{ ok: boolean; path?: string; error?: string }> | { ok: boolean; path?: string; error?: string };
+      show_item_in_folder?: (
+        filePath: string,
+      ) => Promise<{ ok: boolean; path?: string; error?: string }> | { ok: boolean; path?: string; error?: string };
       get_clipboard_files?: () =>
         | Promise<Array<Record<string, unknown>>>
         | Array<Record<string, unknown>>;

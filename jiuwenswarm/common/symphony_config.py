@@ -7,9 +7,15 @@ import os
 from pathlib import Path, PurePath
 from typing import Any
 
-from openjiuwen.symphony import OrchestrationConfig, SymphonyConfig
-from pydantic import ValidationError
-from jiuwenswarm.common.utils import get_agent_workspace_dir
+from jiuwenswarm.common.utils import ensure_openjiuwen_core_logging, get_agent_workspace_dir
+
+# Pin openjiuwen core logging to <data>/logs/core before importing the SDK, so
+# processes running with cwd=<data> (such as jiuwenswarm.app) do not create and
+# lock files under the legacy <data>/logs/logs/ path.
+ensure_openjiuwen_core_logging()
+
+from openjiuwen.symphony import OrchestrationConfig, SymphonyConfig  # noqa: E402
+from pydantic import ValidationError  # noqa: E402
 
 DEFAULT_SYMPHONY_ENABLED = False
 DEFAULT_EVOLUTION_ENABLED = OrchestrationConfig().experience.enabled

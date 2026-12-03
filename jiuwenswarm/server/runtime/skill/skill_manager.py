@@ -244,6 +244,9 @@ def normalize_sync_category(source: str) -> str:
         return CATEGORY_LOCAL if text == "local" else CATEGORY_PROJECT
     if text in _ONLINE_SYNC_SOURCES:
         return CATEGORY_ONLINE
+    if lowered == "genesis-platform":
+        # Genesis Platform 组织受管技能不归入公共市场同步分类。
+        return CATEGORY_UNKNOWN
     # 其余非保留串：来源为 marketplace 仓库名（如 "baoyu"）
     return CATEGORY_MARKETPLACE
 
@@ -3079,6 +3082,13 @@ class SkillManager:
             raise SkillRpcError(ERROR_SKILL_NOT_FOUND, f"未找到 skill: {name}")
         if self._is_builtin_skill(name, self._get_installed_plugins(), skill_dir):
             raise SkillRpcError("SKILL_BUILTIN_READ_ONLY", f"内置 Skill 不可保存经验: {name}")
+        from jiuwenswarm.genesis_skills.provenance import is_genesis_managed_skill
+
+        if is_genesis_managed_skill(skill_dir):
+            raise SkillRpcError(
+                "SKILL_GENESIS_READ_ONLY",
+                f"组织托管技能为只读状态，不可保存经验：{name}",
+            )
 
         entries = params.get("entries")
         if not isinstance(entries, list):
@@ -5084,6 +5094,13 @@ class SkillManager:
             path_raw=path_raw, file_raw=file_raw
         )
         if local_skill_dir is not None:
+            from jiuwenswarm.genesis_skills.provenance import is_genesis_managed_skill
+
+            if is_genesis_managed_skill(local_skill_dir):
+                raise SkillRpcError(
+                    "SKILL_GENESIS_EXPORT_FORBIDDEN",
+                    f"组织托管技能禁止发布到外部公共市场：{local_skill_dir.name}",
+                )
             last_published = get_last_published_version(local_skill_dir)
             if (
                 last_published is not None
@@ -5756,6 +5773,12 @@ class SkillManager:
                 name,
                 self._skillpack_impacts(affected_skillpacks),
             )
+        try:
+            from jiuwenswarm.genesis_skills.admission import remove_skill_admission
+
+            remove_skill_admission(name)
+        except Exception:  # noqa: BLE001
+            pass
         return {"success": True, "restorable": member_backup is not None}
 
     def _locate_pack_for_member(self, member_name: str, member_dir: Path) -> Path | None:
@@ -6249,7 +6272,7 @@ class SkillManager:
             "and write it into the specified output directory.",
             "Output directory (the Skill root containing SKILL.md must be created "
             f"inside this directory): {output_dir}",
-            "Read the WorkSwarm built-in capability catalog first, then read "
+            "Read the built-in capability catalog first, then read "
             "skill-creator; for link sources choose skill-omni-creation through "
             "that entry.",
             "Requirements:",
@@ -6685,6 +6708,13 @@ class SkillManager:
                     )
 
         if existing:
+            from jiuwenswarm.genesis_skills.provenance import is_genesis_managed_skill
+
+            if is_genesis_managed_skill(dest):
+                raise SkillRpcError(
+                    "SKILL_GENESIS_READ_ONLY",
+                    f"组织托管技能为只读状态，不可覆盖导入：{skill_name}",
+                )
             if self._is_builtin_skill(skill_name, self._get_installed_plugins(), dest):
                 raise SkillRpcError(
                     ERROR_SKILL_BUILTIN_READ_ONLY,
@@ -11184,6 +11214,13 @@ class SkillManager:
             meta = self._scan_one_skill_dir(self._skills_dir / safe_name)
             if meta is None:
                 raise SkillRpcError(ERROR_SKILL_NOT_FOUND, f"未找到技能: {name}")
+            from jiuwenswarm.genesis_skills.provenance import is_genesis_managed_skill
+
+            if is_genesis_managed_skill(self._skills_dir / safe_name):
+                raise SkillRpcError(
+                    "SKILL_GENESIS_EXPORT_FORBIDDEN",
+                    f"组织托管技能禁止通过跨端同步打包外发: {name}",
+                )
             version = str(item.get("version") or "").strip()
             version_label = f"{safe_name}@{version}" if version else safe_name
             try:

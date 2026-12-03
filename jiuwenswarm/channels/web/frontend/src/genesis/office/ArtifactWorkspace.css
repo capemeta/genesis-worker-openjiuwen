@@ -1,0 +1,332 @@
+/* ===========================
+   Genesis Office — Artifact Preview Toolbar, Refine Bar & Fullscreen Stage
+   Strictly uses semantic theme tokens (--color-*, --effect-*, --radius-*).
+   =========================== */
+
+.office-artifact-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 46px;
+  padding: 6px 12px 6px 14px;
+  border-bottom: 1px solid var(--color-border-default);
+  background: var(--color-surface-panel);
+  color: var(--color-artifact-toolbar-icon);
+}
+
+.office-artifact-toolbar__left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.office-artifact-toolbar__divider {
+  width: 1px;
+  height: 16px;
+  flex-shrink: 0;
+  background: var(--color-artifact-toolbar-divider);
+}
+
+.office-artifact-toolbar__title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.office-artifact-toolbar__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--color-text-strong);
+}
+
+.office-artifact-toolbar__actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.office-artifact-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.office-artifact-icon-btn:hover:not(:disabled) {
+  background: var(--color-surface-hover);
+  color: var(--color-text-strong);
+}
+
+.office-artifact-icon-btn:focus-visible {
+  outline: none;
+  box-shadow: var(--effect-focus-ring);
+}
+
+.office-artifact-icon-btn:disabled {
+  color: var(--color-artifact-toolbar-icon-disabled);
+  cursor: default;
+  opacity: 0.55;
+}
+
+.office-artifact-refine-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--color-border-accent);
+  border-radius: 7px;
+  background: var(--color-action-primary-subtle);
+  color: var(--color-action-primary);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.office-artifact-refine-btn:hover {
+  background: var(--color-action-primary);
+  border-color: var(--color-action-primary);
+  color: var(--color-action-primary-text);
+}
+
+.office-artifact-refine-btn.is-active {
+  background: var(--color-action-primary);
+  border-color: var(--color-action-primary);
+  color: var(--color-action-primary-text);
+}
+
+.office-artifact-refine-btn:focus-visible {
+  outline: none;
+  box-shadow: var(--effect-focus-ring);
+}
+
+/* More menu dropdown */
+.office-artifact-more-wrap {
+  position: relative;
+}
+
+.office-artifact-more-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 40;
+  min-width: 176px;
+  padding: 4px;
+  border: 1px solid var(--color-border-default);
+  border-radius: 10px;
+  background: var(--color-surface-popover);
+  box-shadow: var(--effect-shadow-lg);
+}
+
+.office-artifact-more-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--color-text-primary);
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+.office-artifact-more-item:hover:not(:disabled) {
+  background: var(--color-surface-hover);
+}
+
+.office-artifact-more-item:disabled {
+  color: var(--color-text-disabled);
+  cursor: not-allowed;
+}
+
+.office-artifact-more-sep {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--color-border-default);
+}
+
+/* Quick Refine Bar */
+.office-refine-drawer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--color-border-default);
+  background: var(--color-surface-page);
+}
+
+.office-refine-drawer__presets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.office-refine-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--color-border-default);
+  border-radius: 999px;
+  background: var(--color-surface-card);
+  color: var(--color-text-primary);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+}
+
+.office-refine-chip:hover {
+  border-color: var(--color-border-accent);
+  background: var(--color-action-primary-subtle);
+  color: var(--color-action-primary);
+}
+
+.office-refine-drawer__form {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.office-refine-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--color-border-input);
+  border-radius: 8px;
+  background: var(--color-surface-card);
+  color: var(--color-text-primary);
+  font-size: 12.5px;
+  outline: none;
+  transition: border-color 140ms ease;
+}
+
+.office-refine-input:focus {
+  border-color: var(--color-border-focus);
+}
+
+.office-refine-input::placeholder {
+  color: var(--color-text-placeholder);
+}
+
+.office-refine-send-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--color-action-primary);
+  color: var(--color-action-primary-text);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 140ms ease;
+}
+
+.office-refine-send-btn:hover:not(:disabled) {
+  background: var(--color-action-primary-hover);
+}
+
+.office-refine-send-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.office-refine-draft-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 32px;
+  padding: 0 9px;
+  border: 1px solid var(--color-border-default);
+  border-radius: 8px;
+  background: var(--color-surface-card);
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.office-refine-draft-btn:hover:not(:disabled) {
+  background: var(--color-surface-hover);
+  color: var(--color-text-strong);
+  border-color: var(--color-border-strong);
+}
+
+.office-refine-draft-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Fullscreen Preview Modal */
+.office-artifact-fullscreen-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: flex;
+  flex-direction: column;
+  padding: 18px;
+  background: var(--color-backdrop-strong);
+}
+
+.office-artifact-fullscreen-shell {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--color-border-default);
+  border-radius: 14px;
+  background: var(--color-surface-panel);
+  box-shadow: var(--effect-shadow-xl);
+}
+
+.office-artifact-fullscreen-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  padding: 14px 18px;
+  background: var(--color-surface-content);
+}
+
+@media (max-width: 720px) {
+  .office-artifact-fullscreen-backdrop {
+    padding: 0;
+  }
+
+  .office-artifact-fullscreen-shell {
+    border-radius: 0;
+    border: 0;
+  }
+}

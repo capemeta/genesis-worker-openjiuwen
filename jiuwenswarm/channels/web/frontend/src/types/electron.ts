@@ -107,6 +107,8 @@ export interface JiuwenElectronDesktopApi {
   describeLocalFiles: (
     paths: string[],
   ) => Promise<Array<Record<string, unknown>>>;
+  openLocalFile?: (filePath: string) => Promise<{ ok: boolean; path?: string; error?: string }>;
+  showItemInFolder?: (filePath: string) => Promise<{ ok: boolean; path?: string; error?: string }>;
   /** Optional for compatibility with older Electron shells; accepts native dropped Files. */
   describeDroppedFiles?: (files: File[]) => Promise<Array<Record<string, unknown>>>;
   getClipboardFiles: () => Promise<Array<Record<string, unknown>>>;

@@ -2135,6 +2135,84 @@ def _safe_team_migration_path(path: Path, teams_home: Path, *, strict: bool) -> 
         return False
 
 
+_TEAM_MEMBERS_DIR_NAME = "jiuwen_team_members"
+
+
+def _resolve_member_workspace_migration_dir(
+    entry: Path,
+    team_name: str,
+    teams_home: Path,
+    *,
+    strict: bool,
+) -> tuple[str, Path] | None:
+    """Resolve one entry under ``<team>/workspaces/`` to a safe real member directory.
+
+    openJiuWen places predefined and dynamic member real directories under
+    ``<teams_home>/jiuwen_team_members/`` (or directly under ``<teams_home>/``
+    for legacy directories that could not yet be renamed) and creates a
+    directory link/junction at ``<team>/workspaces/<member>_workspace``.
+
+    Only that exact single-hop managed link shape is followed; any link
+    pointing outside ``teams_home``, into another team, to a nested link, or to
+    any unmanaged path is rejected identically to :func:`_safe_team_migration_path`.
+    """
+    try:
+        info = entry.lstat()
+    except FileNotFoundError:
+        return None
+    except OSError as exc:
+        if strict:
+            raise
+        logger.warning("[SkillViewMigration] failed to inspect %s: %s", entry, exc)
+        return None
+
+    if not _is_link_stat(info):
+        if not _safe_team_migration_path(entry, teams_home, strict=strict):
+            return None
+        if not entry.is_dir() or not entry.name.endswith("_workspace"):
+            return None
+        member_name = entry.name[: -len("_workspace")]
+        return (member_name, entry) if member_name else None
+
+    try:
+        if not entry.name.endswith("_workspace"):
+            raise ValueError(f"linked Team migration path is not supported: {entry}")
+        member_name = entry.name[: -len("_workspace")]
+        if not member_name:
+            raise ValueError(f"linked Team migration path is not supported: {entry}")
+
+        resolved_home = teams_home.resolve()
+        resolved_target = entry.resolve(strict=False)
+        if not resolved_target.is_relative_to(resolved_home):
+            raise ValueError(f"linked Team migration path is not supported: {entry}")
+
+        allowed_names = {member_name, f"{team_name}#{member_name}"}
+        managed_parents = {
+            resolved_home / _TEAM_MEMBERS_DIR_NAME,
+            resolved_home,
+        }
+        team_root_resolved = (resolved_home / team_name).resolve(strict=False)
+        if (
+            resolved_target.parent not in managed_parents
+            or resolved_target.name not in allowed_names
+            or resolved_target == team_root_resolved
+        ):
+            raise ValueError(f"linked Team migration path is not supported: {entry}")
+
+        target_under_home = teams_home / resolved_target.relative_to(resolved_home)
+        if not _safe_team_migration_path(target_under_home, teams_home, strict=True):
+            return None
+        if not target_under_home.is_dir():
+            # Dangling link to an already-removed managed member dir.
+            return None
+        return member_name, target_under_home
+    except (OSError, ValueError) as exc:
+        if strict:
+            raise
+        logger.warning("[SkillViewMigration] kept unsafe path %s: %s", entry, exc)
+        return None
+
+
 def _skill_tree_snapshot(root: Path) -> dict[str, tuple[str, str]] | None:
     """Fingerprint a complete ordinary tree, refusing links and special files."""
     info = root.lstat()
@@ -2507,6 +2585,7 @@ def migrate_team_skill_views(library_dir: Path | None = None, *, strict: bool = 
     library = Path(library_dir) if library_dir is not None else get_agent_skills_dir()
     try:
         from openjiuwen.agent_teams.paths import (
+            SKILL_VISIBILITY_FILENAME,
             get_agent_teams_home,
             member_skill_visibility_path,
             team_skill_visibility_path,
@@ -2526,10 +2605,13 @@ def migrate_team_skill_views(library_dir: Path | None = None, *, strict: bool = 
 
     library_names = _library_skill_names(library, strict=strict)
     migrated = 0
+    seen_member_dirs: set[Path] = set()
     try:
         team_dirs = sorted(
             entry for entry in teams_home.iterdir()
-            if _safe_team_migration_path(entry, teams_home, strict=strict) and entry.is_dir()
+            if _safe_team_migration_path(entry, teams_home, strict=strict)
+            and entry.is_dir()
+            and entry.name != _TEAM_MEMBERS_DIR_NAME
         )
     except OSError as exc:
         if strict:
@@ -2555,24 +2637,32 @@ def migrate_team_skill_views(library_dir: Path | None = None, *, strict: bool = 
         if not workspaces_root.is_dir():
             continue
         try:
-            member_dirs = sorted(
-                entry for entry in workspaces_root.iterdir()
-                if _safe_team_migration_path(entry, teams_home, strict=strict) and entry.is_dir()
-            )
+            workspace_entries = sorted(workspaces_root.iterdir())
         except OSError as exc:
             if strict:
                 raise
             logger.warning("[SkillViewMigration] failed to scan %s: %s", workspaces_root, exc)
             continue
-        for member_ws in member_dirs:
-            if not member_ws.name.endswith("_workspace"):
+        for member_ws in workspace_entries:
+            resolved = _resolve_member_workspace_migration_dir(
+                member_ws,
+                team_name,
+                teams_home,
+                strict=strict,
+            )
+            if resolved is None:
                 continue
-            member_name = member_ws.name[: -len("_workspace")]
-            if not member_name:
+            member_name, real_member_ws = resolved
+            canonical_ws = real_member_ws.resolve()
+            if canonical_ws in seen_member_dirs:
                 continue
+            seen_member_dirs.add(canonical_ws)
+            metadata_path = member_skill_visibility_path(team_name, member_name)
+            if real_member_ws != member_ws and metadata_path == (member_ws / SKILL_VISIBILITY_FILENAME):
+                metadata_path = real_member_ws / SKILL_VISIBILITY_FILENAME
             migrated += _migrate_one_skill_view(
-                view_dir=member_ws / "skills",
-                metadata_path=member_skill_visibility_path(team_name, member_name),
+                view_dir=real_member_ws / "skills",
+                metadata_path=metadata_path,
                 scope=SCOPE_MEMBER,
                 entity_id=member_name,
                 library=library,
@@ -2747,6 +2837,31 @@ def configure_openjiuwen_runtime_logging() -> None:
         logger.warning("openjiuwen runtime logging bootstrap failed: %s", exc)
 
 
+_OPENJIUWEN_CORE_LOGGING_LOCK = threading.RLock()
+_openjiuwen_core_logging_configured = False
+
+
+def ensure_openjiuwen_core_logging(*, suppress_level: int | None = None) -> bool:
+    """Pin openjiuwen core logging once before the first SDK import.
+
+    Skips reconfiguration when core logging is already configured in this
+    process (including by another bootstrap such as ``agent_gateway`` or
+    ``worker``), preserving any explicit level or ``logging.yaml`` setting.
+    """
+    global _openjiuwen_core_logging_configured
+    with _OPENJIUWEN_CORE_LOGGING_LOCK:
+        if _openjiuwen_core_logging_configured:
+            return False
+        if "openjiuwen.core.common.logging" in sys.modules:
+            _openjiuwen_core_logging_configured = True
+            return False
+        user_managed = configure_openjiuwen_core_logging(
+            suppress_level=suppress_level,
+        )
+        _openjiuwen_core_logging_configured = True
+        return user_managed
+
+
 def configure_openjiuwen_core_logging(*, suppress_level: int | None = None) -> bool:
     """Point openjiwen core logs at the current log directory.
 
@@ -2761,6 +2876,7 @@ def configure_openjiuwen_core_logging(*, suppress_level: int | None = None) -> b
     Returns:
         True when the user's ``logging.yaml`` was applied.
     """
+    global _openjiuwen_core_logging_configured
     user_managed = False
     logging_yaml = get_config_dir() / "logging.yaml"
     if logging_yaml.exists():
@@ -2769,6 +2885,7 @@ def configure_openjiuwen_core_logging(*, suppress_level: int | None = None) -> b
 
             configure_log(str(logging_yaml))
             user_managed = True
+            _openjiuwen_core_logging_configured = True
         except Exception as exc:  # noqa: BLE001
             logger.warning(
                 "openjiwen core logging: failed to load %s; using built-in config: %s",
@@ -2782,7 +2899,7 @@ def configure_openjiuwen_core_logging(*, suppress_level: int | None = None) -> b
             configure_log_config({
                 "backend": "default",
                 "level": "INFO",
-                "log_path": f"{get_logs_dir() / 'core'}/",
+                "log_path": f"{(get_logs_dir() / 'core').resolve()}/",
                 "log_file": "jiuwen.log",
                 "output": ["console", "file"],
                 "structured_output_format": "json",
@@ -2790,6 +2907,7 @@ def configure_openjiuwen_core_logging(*, suppress_level: int | None = None) -> b
                 "prompt_builder_interface_log_file": "interface/jiuwen_prompt_builder_interface.log",
                 "performance_log_file": "performance/jiuwen_performance.log",
             })
+            _openjiuwen_core_logging_configured = True
         except Exception as exc:  # noqa: BLE001
             logger.warning("openjiwen core logging bootstrap failed: %s", exc)
         if suppress_level is not None:

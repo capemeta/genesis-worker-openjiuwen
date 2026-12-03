@@ -1021,6 +1021,7 @@
       "topicModelProtocol": "话题推荐仅支持 OpenAI 兼容协议的模型。",
       "topicModelDelete": "将删除话题推荐模型配置并关闭话题推荐。",
       "display": "显示设置",
+      "developer": "开发者",
       "preferences": "界面与连接",
       "language": "语言",
       "languageDescription": "设置应用程序界面的界面显示语言。",
@@ -1407,6 +1408,10 @@
       "preferred_language": {
         "title": "语言",
         "description": "设置应用程序界面的显示语言。"
+      },
+      "developer_mode_enabled": {
+        "title": "开发者模式",
+        "description": "默认关闭。面向开发者与高级用户的进阶工具开关，开启后将在左侧导航栏显示「更多」菜单，包含：1）逆向工程（分析与逆向拆解目标项目结构）；2）RSI（智能体自主评测与持续演进，含 Harness 优化与产物优化）。关闭时隐藏「更多」菜单以保持侧边栏简洁，该偏好仅保存在本机。"
       },
       "max_context_size_mb": {
         "title": "知识容量上限（MB）",
@@ -2431,6 +2436,91 @@
   "artifacts": {
     "title": "所有产物",
     "tab": "产物",
+    "office": {
+      "backToList": "返回产物列表",
+      "refine": "二次微调",
+      "refineTooltip": "基于当前产物直接微调修改",
+      "refinePlaceholder": "输入修改要求，例如：精简第 3 页要点或换为深蓝配色",
+      "sendRefine": "立即微调",
+      "insertToComposer": "将微调指令填入下方输入框继续补充",
+      "insertToComposerShort": "填入输入框",
+      "openLocally": "用本机应用打开",
+      "openFolder": "打开所在文件夹",
+      "fullscreen": "放大预览",
+      "exitFullscreen": "退出放大预览",
+      "moreActions": "更多操作",
+      "refreshPreview": "刷新预览",
+      "copyPath": "复制文件路径",
+      "copyContent": "复制正文内容",
+      "prevArtifact": "上一个产物",
+      "nextArtifact": "下一个产物",
+      "openedLocally": "已使用本机应用打开“{{name}}”",
+      "openBlockedExecutable": "出于安全限制，不支持从预览直接运行可执行文件。",
+      "openLocalFailed": "本机打开失败，可先下载文件或在文件夹中查看。",
+      "revealFailed": "无法打开所在文件夹，请确认本地文件仍存在。",
+      "pathCopied": "文件路径已复制",
+      "contentCopied": "正文内容已复制",
+      "copyContentFailed": "复制正文失败，请重试",
+      "previewRefreshed": "预览已刷新",
+      "refinePresets": {
+        "pptConcise": {
+          "label": "精简文字要点",
+          "instruction": "压缩每页文字密度，提炼为更适合汇报演讲的核心要点，保留关键数据与图表结构"
+        },
+        "pptVisual": {
+          "label": "升级商务视觉",
+          "instruction": "统一整套幻灯片的配色、层级留白与卡片对齐，增强封面与关键结论页的视觉冲击力"
+        },
+        "pptSummary": {
+          "label": "补一页核心结论",
+          "instruction": "在开头或结尾补充一页管理层一页纸结论（Executive Summary）与下一步行动计划"
+        },
+        "xlsxSummary": {
+          "label": "新增汇总统计表",
+          "instruction": "新增一个汇总总览工作表，用动态 Excel 公式统计各分类汇总、占比与环比变化"
+        },
+        "xlsxChart": {
+          "label": "补充可视化图表",
+          "instruction": "基于核心指标在汇总页生成清晰直观的柱状图/折线图，并美化表头与数字格式"
+        },
+        "xlsxCheck": {
+          "label": "核查公式与异常",
+          "instruction": "全面检查所有公式错误、空值、重复行与口径异常，修复问题并附上核查说明"
+        },
+        "docxExecutive": {
+          "label": "提炼一页执行摘要",
+          "instruction": "在文档最前面补充一页精炼的执行摘要，突出背景、核心结论、关键数据与行动建议"
+        },
+        "docxTone": {
+          "label": "润色为正式公文风",
+          "instruction": "保持原意与数据不变，将全文语气润色得更加严谨精练、适合正式对外或管理层汇报"
+        },
+        "docxLayout": {
+          "label": "优化排版与表格",
+          "instruction": "统一标题编号层级、段落间距与表格样式，增强可读性与打印效果"
+        },
+        "mdConcise": {
+          "label": "精简结构",
+          "instruction": "删去冗余表述，按结论先行重排小节与项目符号"
+        },
+        "mdExportDocx": {
+          "label": "导出为 Word 成品",
+          "instruction": "保留全部结构与表格，排版并生成一份正式可交付的 .docx 文档"
+        },
+        "mdActionItems": {
+          "label": "补齐待办清单",
+          "instruction": "在末尾提炼出清晰的行动项表格（事项、责任人、截止时间、验收标准）"
+        },
+        "genericPolish": {
+          "label": "优化结构与表达",
+          "instruction": "优化整体结构、排版清晰度与关键信息表达"
+        },
+        "genericSummarize": {
+          "label": "补充重点摘要",
+          "instruction": "在开头补充一段核心结论与关键要点摘要"
+        }
+      }
+    },
     "count": "{{count}} 个产物",
     "empty": "当前暂无产物",
     "download": "下载",
@@ -2542,7 +2632,7 @@
       "design": "轻松解决每个设计问题！"
     },
     "welcomeLogoAlt": "WorkSwarm 标志",
-    "welcomeBubbleText": "HI~我是你的专属桌面智能搭子，随时待命陪你摸鱼解闷~",
+    "welcomeBubbleText": "HI~ PPT、表格、周报、纪要，交给我就行～",
     "freeModelsCampaign": {
       "title": "活动",
       "description": "小九特地为大家提供了限时免费的模型，请各位大佬笑纳",
@@ -4323,6 +4413,7 @@
       "teamskillshub": "TeamSkillsHub",
       "unknown": "未知",
       "swarmskillhub": "SwarmSkillHub",
+      "curatedLocal": "启元精选",
       "author": "作者",
       "rating": "评分",
       "downloads": "下载量",
@@ -6058,6 +6149,10 @@
     "matchedRule": "匹配规则",
     "titleConfirm": "操作确认",
     "unavailable": "该选项在当前授权卡中不可用",
+    "expand": "详情",
+    "collapse": "收起",
+    "copy": "复制内容",
+    "copied": "已复制",
     "allowOnce": "授权单次",
     "allowAlways": "总是允许",
     "skip": "跳过",
@@ -8400,6 +8495,152 @@
     },
     "summary": {
       "quotaExpand": "申请配额 {{size}}"
+    }
+  },
+  "officeLaunchpad": {
+    "sectionLabel": "办公场景快捷入口",
+    "clearScene": "取消当前场景",
+    "bracketHint": "[ ] 内为默认值，可直接修改或按 Enter 发送",
+    "pickFolderFailed": "打开文件夹选择器失败，请重试。",
+    "scenes": {
+      "ppt": {
+        "chip": "pptx · 做 PPT",
+        "title": "做 PPT",
+        "placeholder": "描述你的 PPT 主题，或拖入参考资料直接生成演示文稿…",
+        "examples": {
+          "annual": {
+            "label": "帮我做一份 10 页年度工作总结 PPT",
+            "prompt": "帮我做一份[10]页的[2026年度工作总结]PPT，面向[管理层]，包含工作概况、核心成果、数据亮点、问题复盘和明年计划，风格简洁商务，完成后交付 .pptx 文件。"
+          },
+          "aiTrends": {
+            "label": "做一份近一年 AI 行业趋势分析 PPT",
+            "prompt": "做一份[近一年AI行业趋势]分析 PPT，约[12]页，包含市场规模、关键玩家、技术趋势与机会建议，图表清晰专业，完成后交付 .pptx 文件。"
+          },
+          "onboarding": {
+            "label": "做一份新员工入职培训 PPT",
+            "prompt": "做一份[新员工入职培训]PPT，约[10]页，介绍公司文化、组织架构、核心制度流程和常用办公工具，风格清爽易读，完成后交付 .pptx 文件。"
+          },
+          "fromFile": {
+            "label": "上传资料，提炼成汇报 PPT",
+            "prompt": "根据我上传的资料，提炼核心观点与结构大纲，生成一份面向[管理层]的[10]页汇报 PPT，完成后交付 .pptx 文件。"
+          }
+        }
+      },
+      "excel": {
+        "chip": "xlsx · 处理数据",
+        "title": "处理数据",
+        "placeholder": "拖入 Excel / CSV，或描述你想生成的统计表与图表…",
+        "examples": {
+          "sales": {
+            "label": "生成上半年区域销售数据表与趋势图",
+            "prompt": "生成一份[2026年上半年][华东区]销售示例数据 Excel，含动态公式汇总、月度趋势图、[TOP10]产品排行和同比环比分析，完成后交付 .xlsx 文件。"
+          },
+          "budget": {
+            "label": "做一个部门年度费用预算汇总 Excel",
+            "prompt": "帮我做一个[研发部][2026年度]费用预算 Excel，包含各季度科目明细、自动汇总公式和预算执行率可视化图表，完成后交付 .xlsx 文件。"
+          },
+          "tracker": {
+            "label": "做一份项目进度跟踪表（含逾期标红）",
+            "prompt": "做一份[季度重点项目]进度跟踪表 Excel，含任务名称、负责人、截止日期、完成状态、完成率汇总公式以及逾期自动标红条件格式，完成后交付 .xlsx 文件。"
+          },
+          "fromFile": {
+            "label": "上传表格，清洗汇总并生成图表",
+            "prompt": "分析我上传的表格数据：完成数据清洗、动态公式汇总统计、异常值排查并生成核心趋势图表，完成后交付更新后的 .xlsx 文件。"
+          }
+        }
+      },
+      "word": {
+        "chip": "docx · 写文档",
+        "title": "写文档",
+        "placeholder": "输入要起草的方案、报告或制度主题…",
+        "examples": {
+          "proposal": {
+            "label": "写一份智能客服系统建设项目方案 Word",
+            "prompt": "写一份[智能客服系统建设]项目方案 Word，含建设背景、目标指标、方案架构、实施排期、预算估算与风险应对，排版规范后交付 .docx 文件。"
+          },
+          "policy": {
+            "label": "起草一份远程办公管理制度",
+            "prompt": "起草一份[公司远程办公管理制度]Word，包含适用范围、申请审批流程、考勤与沟通规范以及信息安全要求，条款清晰规范，完成后交付 .docx 文件。"
+          },
+          "quarterly": {
+            "label": "写一份第三季度工作总结报告",
+            "prompt": "写一份[2026年第三季度]工作总结报告 Word，采用结论先行结构，包含核心业绩数据表、重点项目复盘和下季度行动计划，完成后交付 .docx 文件。"
+          },
+          "fromFile": {
+            "label": "上传材料，整理成正式报告并规范排版",
+            "prompt": "把我上传的材料整理并撰写成一份正式的[项目汇报报告]Word，补充执行摘要、清晰标题层级与规范表格排版，完成后交付 .docx 文件。"
+          }
+        }
+      },
+      "weeklyReport": {
+        "chip": "周报 · 写周报",
+        "title": "写周报",
+        "placeholder": "粘贴本周零散要点或拖入工作记录，快速提炼成周报…",
+        "examples": {
+          "pmWeekly": {
+            "label": "写一份产品经理本周工作周报",
+            "prompt": "帮我写一份[产品经理]本周工作周报：本周完成[新版本需求评审、核心功能上线发布和3家重点客户回访]，下周计划[启动会员体系设计与Q4规划]。请结论先行并交付成品文档。"
+          },
+          "monthlyExec": {
+            "label": "写一份面向管理层的研发团队月度汇报",
+            "prompt": "写一份面向[管理层]的[研发团队][11月]月度工作汇报，突出关键交付成果、效能数据亮点、主要风险阻塞和下月重点排期，完成后交付成品文档。"
+          },
+          "template": {
+            "label": "生成一份结论先行的职场周报模板",
+            "prompt": "生成一份结论先行的[通用职场]周报模板，包含核心摘要、已完成事项、进行中进度、风险与需协调项以及下周优先级计划，完成后交付可编辑 .docx 文档。"
+          },
+          "fromFile": {
+            "label": "上传工作记录，生成本周周报",
+            "prompt": "根据我上传的工作记录与资料，提炼生成一份面向[直属主管]的本周工作周报，突出量化成果、风险卡点与下周计划，并交付成品文档。"
+          }
+        }
+      },
+      "meetingMinutes": {
+        "chip": "纪要 · 会议纪要",
+        "title": "会议纪要",
+        "placeholder": "粘贴会议逐字稿、速记或聊天记录，提炼决议与待办…",
+        "examples": {
+          "demo": {
+            "label": "演示：把需求评审会记录整理成纪要和待办表",
+            "prompt": "请用一段典型的[产品需求评审会]示例记录，演示整理出完整的结构化会议纪要、核心决议以及带责任人和截止时间的行动项表，并交付 .docx 文档。"
+          },
+          "template": {
+            "label": "生成一份部门周例会标准纪要模板",
+            "prompt": "生成一份[部门周例会]标准会议纪要模板 Word，包含会议概览、核心决议区、议题讨论摘要和责任人/DDL 行动项表，完成后交付 .docx 文档。"
+          },
+          "kickoff": {
+            "label": "整理项目启动会记录要点清单与纪要结构",
+            "prompt": "帮我整理一份[跨部门项目启动会]的会议记录要点清单与标准纪要结构，覆盖目标范围、里程碑、角色分工与风险登记，并交付 .docx 文档。"
+          },
+          "fromFile": {
+            "label": "上传会议记录或逐字稿，提炼决议与行动项",
+            "prompt": "整理我上传的会议记录或逐字稿：提炼会议概览、核心决议、议题讨论摘要与责任人/截止日期行动项表，并交付正式 .docx 纪要文档。"
+          }
+        }
+      },
+      "batchOrganize": {
+        "chip": "整理 · 整理文件",
+        "title": "整理文件",
+        "placeholder": "指定文件夹路径与整理规则，我会先出预览清单再执行…",
+        "examples": {
+          "downloads": {
+            "label": "扫描下载文件夹，给出分类重命名预览方案",
+            "prompt": "只读扫描我的[下载]文件夹，按[文件类型和月份]给出分类归档与规范重命名预览清单，等我确认后再执行。"
+          },
+          "duplicates": {
+            "label": "找出桌面重复文件和超过 100MB 的大文件",
+            "prompt": "只读扫描我的[桌面]，找出疑似重复文件和超过[100MB]的大文件，生成清晰的清理建议清单与预览报告，未经确认不移动或删除文件。"
+          },
+          "invoices": {
+            "label": "将文档里的发票按「日期_金额_开票方」命名预览",
+            "prompt": "只读扫描我的[文档]文件夹里的发票与票据文件，按[日期_金额_开票方]给出规范重命名预览与汇总台账方案，确认后再执行。"
+          },
+          "pickFolder": {
+            "label": "选择文件夹，按规则批量整理（先预览）",
+            "prompt": "只读扫描文件夹 {{folder}}，按[业务类别与日期]给出分类归档、规范重命名与重复文件预览清单，待我确认后再执行移动或重命名。"
+          }
+        }
+      }
     }
   }
 }

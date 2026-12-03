@@ -1,0 +1,152 @@
+{
+  "nav": {
+    "cron": "Schedule",
+    "appMarket": "Apps"
+  },
+  "userLogin": {
+    "title": "Genesis AI Worker Sign In"
+  },
+  "appMarket": {
+    "title": "App Center",
+    "subtitle": "Manage and monitor Genesis AI Worker applications"
+  },
+  "chat": {
+    "welcomeLogoAlt": "Genesis AI Logo",
+    "welcomeHeading": "Hello, I'm Genesis AI Worker. What are we working on today?",
+    "groupCreateWelcomeBrand": "Genesis AI Worker",
+    "groupCreateBannerAlt": "Genesis AI Worker Expert Team"
+  },
+  "jiuwenmate": {
+    "title": "Genesis AI Colleagues",
+    "mode": {
+      "enter": "AI Staff",
+      "exit": "Switch to Workspace",
+      "personal": "Workspace"
+    }
+  },
+  "genesis": {
+    "appTitle": "Genesis AI Worker",
+    "nav": {
+      "capabilityHub": "Hub",
+      "more": "More"
+    },
+    "capabilityHub": {
+      "title": "Capabilities"
+    },
+    "more": {
+      "title": "Advanced Tools",
+      "tooltip": "More advanced tools",
+      "reaDesc": "Analyze and reverse-engineer target project architectures",
+      "rsiDesc": "Autonomous agent evaluation and continuous evolution"
+    },
+    "mode": {
+      "personalRail": "Workspace",
+      "teamRail": "AI Staff",
+      "toTeamTooltip": "Current: {{personal}} · Click to switch to {{team}}",
+      "toPersonalTooltip": "Current: {{team}} · Click to return to {{personal}}",
+      "currentSpaceTag": "Now: {{space}}",
+      "cardToTeamTitle": "Switch to {{team}}",
+      "cardToTeamDesc": "Collaborate with AI colleagues, coordinate tasks, and share knowledge",
+      "cardToPersonalTitle": "Return to {{personal}}",
+      "cardToPersonalDesc": "Focus on personal chats, library, schedules, and capability hub"
+    },
+    "auth": {
+      "signInShort": "Sign In",
+      "signInTooltip": "Sign in to Genesis AI",
+      "hoverSignedOutBadge": "Signed out",
+      "hoverSignedOutDesc": "Connect enterprise models, shared skill packs, and the Genesis ecosystem",
+      "statusExpired": "Session expired",
+      "defaultUser": "Genesis User",
+      "accountMenuLabel": "Genesis Account Menu",
+      "dialogTitle": "Sign in to Genesis AI",
+      "accountTitle": "Genesis AI Account",
+      "dialogSubtitle": "Authenticate via Genesis Auth SSO to unlock enterprise models and platform capabilities",
+      "tabAccount": "Account",
+      "tabServerConfig": "Endpoints & Diagnostics",
+      "benefitModels": "Access organization-authorized models without manually managing API keys",
+      "benefitSkills": "Sync shared enterprise skills, knowledge assets, and connectors",
+      "benefitAssistant": "Share SSO identity with Genesis Assistant in one click",
+      "loginWithBrowser": "Continue in Browser",
+      "switchAccount": "Sign In Again / Switch Account",
+      "connectingAuth": "Connecting to Genesis Auth…",
+      "waitingTitle": "Complete sign-in in your browser",
+      "waitingDesc": "This window will update automatically once authorization finishes.",
+      "popupBlockedHint": "Your browser blocked the sign-in window. Click below to open it manually.",
+      "reopenBrowser": "Open Sign-In Page",
+      "cancelLogin": "Cancel",
+      "offlineSafeNote": "Local Worker remains fully usable without signing in",
+      "configureEndpoint": "Configure endpoints",
+      "retry": "Retry",
+      "checkConfig": "Check Endpoints",
+      "probeNow": "Test Connection",
+      "copy": "Copy",
+      "copied": "Copied",
+      "copyCallback": "Copy Callback URI",
+      "diagnosticDetail": "Diagnostic details",
+      "probeAuthLabel": "Auth Server",
+      "probePlatformLabel": "Platform",
+      "probeOk": "Connected",
+      "probeFailed": "Unreachable",
+      "fieldAuthIssuer": "Auth Issuer URL",
+      "fieldPlatformUrl": "Platform Base URL",
+      "fieldAssistantUrl": "Genesis Assistant URL (optional)",
+      "fieldStudioUrl": "Genesis Studio URL (optional)",
+      "fieldClientId": "OIDC Client ID",
+      "fieldScopes": "Scopes",
+      "fieldCustomRedirect": "Custom Redirect URI (leave blank to auto-detect)",
+      "fieldCustomRedirectPlaceholder": "Auto-uses <current origin>/api/genesis/auth/callback",
+      "effectiveCallbackLabel": "Effective Redirect URI (must be registered verbatim in Genesis Auth)",
+      "saveConfig": "Save Settings",
+      "configSaved": "Saved",
+      "platformOnline": "Genesis Platform connected",
+      "platformDegraded": "Signed in (Platform unreachable)",
+      "refreshSession": "Refresh profile & connectivity",
+      "ecosystemSection": "Genesis Ecosystem",
+      "openAssistant": "Genesis Assistant",
+      "openAssistantDesc": "Cloud chat & enterprise knowledge workspace",
+      "openStudio": "Genesis Studio",
+      "openStudioDesc": "Agent authoring, skills & governance console",
+      "openAssistantShort": "Assistant",
+      "serverConfigEntry": "Endpoints & Diagnostics",
+      "serverConfigShort": "Endpoints",
+      "signOutLocal": "Sign out on this device",
+      "signOutUnified": "Sign out of Genesis SSO too",
+      "modelCardTitle": "Genesis AI Account & Enterprise Models",
+      "modelCardSignedInTitle": "Connected to Genesis AI",
+      "modelCardDescription": "Sign in with your Genesis AI account to access enterprise-managed models alongside your local custom models.",
+      "signInNow": "Sign In",
+      "statusConnected": "Connected",
+      "statusPlatformPending": "Platform Offline"
+    },
+    "models": {
+      "sectionTitle": "Genesis AI Organization Models",
+      "defaultOrgName": "Genesis Org",
+      "managedNote": "Managed centrally in Genesis Studio — no API key required",
+      "syncNow": "Sync Models",
+      "relogin": "Sign In Again",
+      "loading": "Syncing organization models…",
+      "empty": "No enterprise models are assigned to Worker yet. Ask your administrator to grant model access in Genesis Studio.",
+      "badgeOrg": "Genesis AI Org",
+      "badgeOrgDefault": "Default",
+      "personalSectionTitle": "Genesis AI Personal Cloud Models",
+      "personalManagedNote": "Synced from your Genesis Studio personal models — uses your own key",
+      "manageInStudio": "Manage in Studio",
+      "badgePersonal": "Genesis AI Personal",
+      "badgePersonalDefault": "Personal Default",
+      "capTools": "Tool Calling",
+      "capStream": "Streaming",
+      "capContext": "{{size}} Context",
+      "readyInPicker": "Ready in chat",
+      "availableCount": "{{count}} enterprise models",
+      "monthlyQuotaLabel": "Monthly Quota",
+      "monthlyUsedNoLimit": "{{tokens}} tokens used this month (unlimited)",
+      "metadataLabel": "Genesis AI · Organization Enterprise Model",
+      "personalMetadataLabel": "Genesis AI · Personal Cloud Model",
+      "pickerGroupOrg": "Genesis AI · Organization",
+      "pickerGroupOrgWithName": "Genesis AI · {{org}}",
+      "pickerGroupPersonal": "Genesis AI · My Cloud Models",
+      "pickerBadge": "Genesis AI",
+      "pickerLoginCta": "Sign in to Genesis AI for enterprise models"
+    }
+  }
+}

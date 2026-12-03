@@ -174,6 +174,16 @@ def load_execution_disabled_skills(*, skills_dir: str | Path | None = None) -> l
         )
     except Exception as exc:
         logger.warning("[SkillState] Failed to load unavailable SkillPacks: %s", exc)
+    try:
+        from jiuwenswarm.genesis_skills.admission import get_genesis_blocked_skill_names
+
+        disabled.update(
+            get_genesis_blocked_skill_names(
+                Path(skills_dir) if skills_dir is not None else get_agent_skills_dir(),
+            )
+        )
+    except Exception as exc:
+        logger.warning("[SkillState] Failed to load Genesis blocked skills: %s", exc)
     return sorted(disabled)
 
 

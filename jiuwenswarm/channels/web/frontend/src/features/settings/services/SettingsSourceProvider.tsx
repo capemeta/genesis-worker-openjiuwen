@@ -10,6 +10,7 @@ import { useSettingsConfig } from './useSettingsConfig';
 import { applyBrowserDisplaySettings, browserDisplayRevision } from '../../desktopBrowserDisplay';
 import { usePersonalContextStore } from '../../../stores/personalContextStore';
 import { parseContextCapacity } from '../modules/personalContext/capacitySetting';
+import { setDeveloperModeEnabled, useDeveloperModeEnabled } from '../../../genesis/developerMode';
 
 export type SettingsSourceOption = { value: SettingValue; label: string; title?: string };
 
@@ -335,11 +336,54 @@ function PersonalContextSourceProvider({ children }: { children: ReactNode }) {
   return <SettingsSourceContext.Provider value={value}>{children}</SettingsSourceContext.Provider>;
 }
 
+function LocalSourceProvider({ children }: { children: ReactNode }) {
+  const { saveQueue } = useSettingsServices();
+  const developerModeEnabled = useDeveloperModeEnabled();
+  const [savingKeys, setSavingKeys] = useState<ReadonlySet<string>>(() => new Set());
+
+  const save = useCallback(
+    async (updates: Record<string, SettingValue>, operation: string) => {
+      if (Object.keys(updates).length !== 1 || typeof updates.developer_mode_enabled !== 'boolean') {
+        throw new Error('Local settings source only accepts developer_mode_enabled');
+      }
+      const next = updates.developer_mode_enabled;
+      setSavingKeys(new Set(['developer_mode_enabled']));
+      try {
+        return await saveQueue.enqueue(operation, async () => {
+          setDeveloperModeEnabled(next);
+        });
+      } finally {
+        setSavingKeys(new Set());
+      }
+    },
+    [saveQueue],
+  );
+
+  const patchLocal = useCallback((updates: Record<string, unknown>) => {
+    if (typeof updates.developer_mode_enabled === 'boolean') {
+      setDeveloperModeEnabled(updates.developer_mode_enabled);
+    }
+  }, []);
+
+  const value = useMemo<SettingsSourceController>(
+    () => ({
+      values: { developer_mode_enabled: developerModeEnabled },
+      savingKeys,
+      save,
+      patchLocal,
+    }),
+    [developerModeEnabled, patchLocal, save, savingKeys],
+  );
+
+  return <SettingsSourceContext.Provider value={value}>{children}</SettingsSourceContext.Provider>;
+}
+
 export function SettingsSourceProvider({ source, children }: { source?: SettingsSource; children: ReactNode }) {
   if (source === 'config') return <ConfigSourceProvider>{children}</ConfigSourceProvider>;
   if (source === 'browser') return <BrowserSourceProvider>{children}</BrowserSourceProvider>;
   if (source === 'locale') return <LocaleSourceProvider>{children}</LocaleSourceProvider>;
   if (source === 'multimodal') return <MultimodalSourceProvider>{children}</MultimodalSourceProvider>;
   if (source === 'personalContext') return <PersonalContextSourceProvider>{children}</PersonalContextSourceProvider>;
+  if (source === 'local') return <LocalSourceProvider>{children}</LocalSourceProvider>;
   return children;
 }

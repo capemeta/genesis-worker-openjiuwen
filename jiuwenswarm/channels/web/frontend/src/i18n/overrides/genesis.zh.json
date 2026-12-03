@@ -1,0 +1,153 @@
+{
+  "nav": {
+    "appMarket": "应用中心"
+  },
+  "userLogin": {
+    "title": "启元AI Worker 登录"
+  },
+  "appMarket": {
+    "title": "应用中心",
+    "subtitle": "启元AI Worker 应用的管理与监控",
+    "systemResourceHint": "每 3 秒更新本机整机 CPU 与物理内存占用，包含操作系统和其他所有程序，不是启元AI Worker 单独占用。CPU 或内存连续 3 次达到 85% 时提醒，两项均低于 75% 时解除。",
+    "serverResourceHint": "统计运行后端服务的整台服务器 CPU 与内存占用，包含该机器上的所有进程，不是启元AI Worker 单独占用。每 3 秒更新，CPU 或内存连续 3 次达到 85% 时提醒，两项均低于 75% 时解除。"
+  },
+  "chat": {
+    "welcomeLogoAlt": "启元AI 标志",
+    "welcomeHeading": "你好，我是启元AI Worker，今天一起推进什么任务？",
+    "groupCreateWelcomeBrand": "启元AI Worker",
+    "groupCreateBannerAlt": "启元AI Worker 专家团创建"
+  },
+  "jiuwenmate": {
+    "title": "启元AI 员工",
+    "mode": {
+      "enter": "数字员工",
+      "exit": "切换为任务空间",
+      "personal": "任务空间"
+    }
+  },
+  "genesis": {
+    "appTitle": "启元AI Worker",
+    "nav": {
+      "capabilityHub": "能力中心",
+      "more": "更多"
+    },
+    "capabilityHub": {
+      "title": "能力中心"
+    },
+    "more": {
+      "title": "高级工具",
+      "tooltip": "更多高级功能",
+      "reaDesc": "分析与逆向拆解目标项目结构",
+      "rsiDesc": "智能体自主评测与持续演进"
+    },
+    "mode": {
+      "personalRail": "任务空间",
+      "teamRail": "数字员工",
+      "toTeamTooltip": "当前：{{personal}} · 点击切换至「{{team}}」协同空间",
+      "toPersonalTooltip": "当前：{{team}} · 点击返回「{{personal}}」",
+      "currentSpaceTag": "当前：{{space}}",
+      "cardToTeamTitle": "切换至「{{team}}」",
+      "cardToTeamDesc": "与专属 AI 同事协作、调度团队任务与共享知识资产",
+      "cardToPersonalTitle": "返回「{{personal}}」",
+      "cardToPersonalDesc": "聚焦个人任务对话、资料库、定时任务与能力中心"
+    },
+    "auth": {
+      "signInShort": "登录",
+      "signInTooltip": "登录启元 AI 账号",
+      "hoverSignedOutBadge": "未登录",
+      "hoverSignedOutDesc": "连接企业授权大模型、共享技能包与启元生态工作台",
+      "statusExpired": "登录已过期",
+      "defaultUser": "启元用户",
+      "accountMenuLabel": "启元账号菜单",
+      "dialogTitle": "登录启元 AI",
+      "accountTitle": "启元 AI 账号",
+      "dialogSubtitle": "使用企业启元账号完成统一身份认证，安全连接平台能力",
+      "tabAccount": "账号登录",
+      "tabServerConfig": "服务配置与诊断",
+      "benefitModels": "直接调用启元平台授权的企业大模型，无需手动维护 API Key",
+      "benefitSkills": "同步并获取组织共享技能包、知识资产与企业连接器",
+      "benefitAssistant": "与启元 Assistant 共享统一身份，一键浏览器无感协作",
+      "loginWithBrowser": "前往启元认证中心登录",
+      "switchAccount": "重新登录 / 切换账号",
+      "connectingAuth": "正在连接启元认证服务…",
+      "waitingTitle": "请在浏览器中完成登录授权",
+      "waitingDesc": "授权完成后本窗口将自动更新为已登录状态。",
+      "popupBlockedHint": "浏览器拦截了新窗口弹出，请点击下方按钮手动打开认证页面。",
+      "reopenBrowser": "打开认证页面",
+      "cancelLogin": "取消登录",
+      "offlineSafeNote": "不登录亦可继续使用本机 Worker 全部离线能力",
+      "configureEndpoint": "修改服务地址",
+      "retry": "重试",
+      "checkConfig": "检查服务配置",
+      "probeNow": "检测连接",
+      "copy": "复制",
+      "copied": "已复制",
+      "copyCallback": "复制回调地址",
+      "diagnosticDetail": "查看诊断详情",
+      "probeAuthLabel": "认证服务",
+      "probePlatformLabel": "启元平台",
+      "probeOk": "连接正常",
+      "probeFailed": "连接失败",
+      "fieldAuthIssuer": "认证服务地址 (Auth Issuer)",
+      "fieldPlatformUrl": "启元平台地址 (Platform URL)",
+      "fieldAssistantUrl": "启元 Assistant 地址 (可选)",
+      "fieldStudioUrl": "启元 Studio 地址 (可选)",
+      "fieldClientId": "OIDC Client ID",
+      "fieldScopes": "授权范围 (Scopes)",
+      "fieldCustomRedirect": "自定义回调地址（留空自动匹配当前访问地址）",
+      "fieldCustomRedirectPlaceholder": "留空将自动使用当前访问地址的 /api/genesis/auth/callback",
+      "effectiveCallbackLabel": "当前生效回调地址（需在启元认证中心 redirect-uris 中精确登记）",
+      "saveConfig": "保存配置",
+      "configSaved": "已保存",
+      "platformOnline": "启元平台已连接",
+      "platformDegraded": "已登录账号（平台暂未连接）",
+      "refreshSession": "刷新账号资料与连接状态",
+      "ecosystemSection": "启元生态工作台",
+      "openAssistant": "启元 Assistant",
+      "openAssistantDesc": "云端对话与知识协同工作台",
+      "openStudio": "启元 Studio",
+      "openStudioDesc": "智能体编排、技能发布与治理台",
+      "openAssistantShort": "启元 Assistant",
+      "serverConfigEntry": "服务配置与连接诊断",
+      "serverConfigShort": "服务配置",
+      "signOutLocal": "退出本机登录",
+      "signOutUnified": "同时退出启元统一会话",
+      "modelCardTitle": "启元 AI 账号与企业模型",
+      "modelCardSignedInTitle": "已连接启元 AI 账号",
+      "modelCardDescription": "登录启元 AI 后，可安全接入组织授权的企业模型与平台能力，同时仍可自由添加本地自定义模型。",
+      "signInNow": "立即登录",
+      "statusConnected": "已连接",
+      "statusPlatformPending": "平台待连接"
+    },
+    "models": {
+      "sectionTitle": "启元AI 组织模型",
+      "defaultOrgName": "启元企业",
+      "managedNote": "由管理员在启元 Studio 统一授权，无需配置 API Key",
+      "syncNow": "同步目录",
+      "relogin": "重新登录",
+      "loading": "正在同步组织授权的企业模型…",
+      "empty": "当前组织暂未授权 Worker 可用模型，请联系管理员在启元 Studio 分配模型权限。",
+      "badgeOrg": "启元AI 组织",
+      "badgeOrgDefault": "默认推荐",
+      "personalSectionTitle": "启元AI 个人云端模型",
+      "personalManagedNote": "与启元 Studio 个人模型同步，自带密钥且不消耗企业额度",
+      "manageInStudio": "前往 Studio 管理",
+      "badgePersonal": "启元AI 个人",
+      "badgePersonalDefault": "个人默认",
+      "capTools": "工具调用",
+      "capStream": "流式输出",
+      "capContext": "上下文 {{size}}",
+      "readyInPicker": "对话中可直接切换",
+      "availableCount": "{{count}} 个企业模型",
+      "monthlyQuotaLabel": "本月额度",
+      "monthlyUsedNoLimit": "本月已用 {{tokens}} Tokens（不限额）",
+      "metadataLabel": "启元AI · 组织授权企业模型",
+      "personalMetadataLabel": "启元AI · 个人云端模型",
+      "pickerGroupOrg": "启元AI · 组织模型",
+      "pickerGroupOrgWithName": "启元AI · {{org}}",
+      "pickerGroupPersonal": "启元AI · 我的云端模型",
+      "pickerBadge": "启元AI",
+      "pickerLoginCta": "登录启元AI，获取企业模型"
+    }
+  }
+}

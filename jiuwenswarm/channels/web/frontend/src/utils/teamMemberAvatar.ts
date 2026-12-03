@@ -1,4 +1,4 @@
-import teamLeaderAvatar from '../assets/teamleader.svg';
+import { GENESIS_LOGO_URL } from '../genesis/brandConfig';
 import userInTeamAvatar from '../assets/user-in-team.svg';
 import teamAvatar2 from '../assets/Team-2.svg';
 import teamAvatar3 from '../assets/Team-3.svg';
@@ -142,7 +142,7 @@ export function resolveTeamMemberAvatar(
 
   if (normalizedId === 'team_leader' || normalizedId === 'teamleader') {
     return {
-      src: teamLeaderAvatar,
+      src: GENESIS_LOGO_URL,
       kind: 'leader',
       normalizedId,
     };

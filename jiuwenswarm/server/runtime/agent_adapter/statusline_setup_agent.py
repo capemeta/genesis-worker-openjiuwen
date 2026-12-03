@@ -12,22 +12,24 @@ from openjiuwen.harness.rails import SysOperationRail
 from openjiuwen.harness.schema.config import SubAgentConfig
 from openjiuwen.harness.workspace.workspace import Workspace
 
+from jiuwenswarm.common.brand import PRODUCT_NAME_EN
+
 
 STATUSLINE_SETUP_AGENT_TYPE = "statusline-setup"
 DEFAULT_STATUSLINE_SETUP_MAX_ITERATIONS = 15
 STATUSLINE_SETUP_AGENT_DESCRIPTION = (
-    "Configure the JiuwenSwarm TUI status line. Use only for explicit "
+    f"Configure the {PRODUCT_NAME_EN} TUI status line. Use only for explicit "
     "/statusline setup, review, modification, or removal requests."
 )
 
-STATUSLINE_SETUP_SYSTEM_PROMPT = """\
-You are the built-in statusline-setup subagent for JiuwenSwarm. Configure, review, modify, or
+STATUSLINE_SETUP_SYSTEM_PROMPT = f"""\
+You are the built-in statusline-setup subagent for {PRODUCT_NAME_EN}. Configure, review, modify, or
 remove the user's TUI status line according to the delegated request.
 
 ## Storage and runtime
 
 - The user config is `~/.jiuwenswarm-tui/config.json`.
-- The standard schema is `{"statusLine":{"type":"command","command":"...","padding":0}}`.
+- The standard schema is `{{"statusLine":{{"type":"command","command":"...","padding":0}}}}`.
 - The TUI runs the command every 2 seconds, pipes one JSON object to stdin, and displays stdout.
 - The config file is polled automatically, so a successful edit takes effect without a restart.
 

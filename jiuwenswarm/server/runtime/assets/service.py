@@ -88,6 +88,15 @@ def export_asset(
             details={"kind": kind.value},
         )
     source = adapter.locate_export(parsed["local_id"], version)
+    if kind in {AssetKind.SKILL, AssetKind.SKILLPACK}:
+        from jiuwenswarm.genesis_skills.provenance import is_genesis_managed_skill
+
+        if is_genesis_managed_skill(source.source_dir):
+            raise AssetError(
+                AssetErrorCode.EXPORT_FORBIDDEN,
+                "启元AI 组织托管技能受企业安全策略保护，禁止直接导出",
+                details={"kind": kind.value, "local_id": parsed["local_id"]},
+            )
     asset_id = validate_asset_id(source.asset_id)
 
     export_root = assets_export_root()

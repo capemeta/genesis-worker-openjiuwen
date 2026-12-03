@@ -1,0 +1,301 @@
+.genesis-account-dock {
+  width: 54px;
+  min-height: 44px;
+  padding: 5px 2px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-secondary, #475569);
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.genesis-account-dock:hover {
+  background: rgba(37, 99, 235, 0.08);
+  color: var(--primary-color, #2563eb);
+}
+
+.genesis-account-dock__avatar {
+  position: relative;
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(148, 163, 184, 0.16);
+  color: var(--text-secondary, #475569);
+  flex-shrink: 0;
+}
+
+.genesis-account-dock--signed-in .genesis-account-dock__avatar {
+  background: linear-gradient(135deg, #2563eb 0%, #3b82f6 100%);
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(37, 99, 235, 0.28);
+}
+
+.genesis-account-dock__avatar-img {
+  width: 100%;
+  height: 100%;
+  border-radius: 999px;
+  object-fit: cover;
+}
+
+.genesis-account-dock__initial {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.genesis-account-dock__status-dot {
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  border: 1.5px solid #f4f7fc;
+  background: #94a3b8;
+}
+
+.genesis-account-dock__status-dot--online {
+  background: #16a34a;
+}
+
+.genesis-account-dock__status-dot--degraded {
+  background: #d97706;
+}
+
+.genesis-account-dock__status-dot--error {
+  background: #dc2626;
+}
+
+.genesis-account-dock__label {
+  max-width: 52px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 10.5px;
+  line-height: 1.2;
+  font-weight: 500;
+}
+
+.genesis-account-popover {
+  position: fixed;
+  z-index: 1150;
+  width: 276px;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--bg-primary, #ffffff);
+  border: 1px solid var(--border-color, #e6ecf5);
+  box-shadow: 0 14px 36px rgba(15, 23, 42, 0.14);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  color: var(--text-primary, #0f172a);
+}
+
+.genesis-account-popover__header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.genesis-account-popover__avatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #2563eb 0%, #3b82f6 100%);
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+.genesis-account-popover__avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.genesis-account-popover__identity {
+  min-width: 0;
+  flex: 1;
+}
+
+.genesis-account-popover__name {
+  font-size: 14px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.genesis-account-popover__meta {
+  font-size: 12px;
+  color: var(--text-secondary, #64748b);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.genesis-account-popover__org {
+  display: inline-block;
+  margin-top: 3px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.genesis-account-popover__health {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 10px;
+  border-radius: 9px;
+  background: var(--bg-secondary, #f8fafc);
+  border: 1px solid var(--border-color, #e6ecf5);
+  font-size: 12px;
+  color: var(--text-secondary, #475569);
+}
+
+.genesis-account-popover__health .genesis-account-dock__status-dot {
+  position: static;
+  border: none;
+  flex-shrink: 0;
+}
+
+.genesis-account-popover__health-text {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.4;
+}
+
+.genesis-account-popover__refresh {
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary, #64748b);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.genesis-account-popover__refresh:hover:not(:disabled) {
+  background: rgba(37, 99, 235, 0.1);
+  color: var(--primary-color, #2563eb);
+}
+
+.genesis-account-popover__error {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 9px;
+  border-radius: 8px;
+  background: #fef2f2;
+  color: #b91c1c;
+  font-size: 12px;
+}
+
+.genesis-account-popover__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.genesis-account-popover__item {
+  width: 100%;
+  height: 34px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-primary, #0f172a);
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.genesis-account-popover__item:hover:not(:disabled) {
+  background: var(--bg-hover, #f4f7fc);
+  color: var(--primary-color, #2563eb);
+}
+
+.genesis-account-popover__item--danger {
+  color: #dc2626;
+}
+
+.genesis-account-popover__item--danger:hover:not(:disabled) {
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+.genesis-account-popover__item--subtle {
+  color: var(--text-secondary, #64748b);
+  font-size: 12px;
+  height: 30px;
+}
+
+.genesis-account-popover__divider {
+  height: 1px;
+  margin: 4px 2px;
+  background: var(--border-color, #e6ecf5);
+}
+
+.genesis-account-popover__section-label {
+  padding: 2px 10px 4px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--text-muted, #94a3b8);
+}
+
+.genesis-account-popover__item--ecosystem {
+  height: auto;
+  padding: 7px 10px;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.genesis-account-popover__item-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.genesis-account-popover__item-title {
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.genesis-account-popover__item-sub {
+  font-size: 11.5px;
+  color: var(--text-secondary, #64748b);
+  line-height: 1.3;
+}
+
+.genesis-account-popover__ext-icon {
+  flex-shrink: 0;
+  color: var(--text-muted, #94a3b8);
+}

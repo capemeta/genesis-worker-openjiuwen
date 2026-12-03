@@ -2,6 +2,8 @@ import type { Plugin } from 'vite'
 import { defineConfig, searchForWorkspaceRoot } from 'vite'
 import react from '@vitejs/plugin-react'
 import svgr from 'vite-plugin-svgr'
+import { genesisLibraryDevPlugin, resolveRepoRootFromFrontendDir } from './scripts/genesisLibraryDevPlugin'
+import { genesisAuthDevPlugin } from './scripts/genesisAuthDevPlugin'
 import { spawn, spawnSync, type ChildProcess } from 'child_process'
 import { createHash, randomUUID } from 'node:crypto'
 import { createHmac, timingSafeEqual } from 'node:crypto'
@@ -487,18 +489,30 @@ function devWsTrafficLogger(): Plugin {
           // 与后端 SensitiveDataFilter 行为/指纹算法一致，便于跨端关联排查。
           const maskedPayload = maskSensitive(payload)
           const line = `${JSON.stringify({ ts: now, payload: maskedPayload })}\n`
-          fs.appendFile(logFile, line, (error) => {
-            if (error) {
-              server.config.logger.error(`[dev-ws-logger] write failed: ${error.message}`)
-              res.statusCode = 500
+          const writeLine = (retried: boolean) => {
+            fs.appendFile(logFile, line, (error) => {
+              if (error) {
+                if (!retried && (error as NodeJS.ErrnoException).code === 'ENOENT') {
+                  try {
+                    fs.mkdirSync(logDir, { recursive: true })
+                    writeLine(true)
+                    return
+                  } catch {
+                    // Fall through to report the original write failure.
+                  }
+                }
+                server.config.logger.error(`[dev-ws-logger] write failed: ${error.message}`)
+                res.statusCode = 500
+                res.setHeader('content-type', 'application/json; charset=utf-8')
+                res.end(JSON.stringify({ ok: false, error: 'write_failed' }))
+                return
+              }
+              res.statusCode = 200
               res.setHeader('content-type', 'application/json; charset=utf-8')
-              res.end(JSON.stringify({ ok: false, error: 'write_failed' }))
-              return
-            }
-            res.statusCode = 200
-            res.setHeader('content-type', 'application/json; charset=utf-8')
-            res.end(JSON.stringify({ ok: true }))
-          })
+              res.end(JSON.stringify({ ok: true }))
+            })
+          }
+          writeLine(false)
         })
       })
     },
@@ -1970,7 +1984,15 @@ const hubOAuthBroker = process.env.JIUWENSWARM_HUB_OAUTH_BROKER_URL
 export default defineConfig({
   // Both Web editions use root URLs; Electron loads relative local assets.
   base: process.env.ELECTRON === 'true' ? './' : '/',
-  plugins: [suppressWsProxySocketErrors(), devWsTrafficLogger(), devFileContentApi(), react(), svgr()],
+  plugins: [
+    genesisLibraryDevPlugin(resolveRepoRootFromFrontendDir(__dirname)),
+    genesisAuthDevPlugin(resolveRepoRootFromFrontendDir(__dirname)),
+    suppressWsProxySocketErrors(),
+    devWsTrafficLogger(),
+    devFileContentApi(),
+    react(),
+    svgr(),
+  ],
   build: {
     rollupOptions: {
       // 双入口：主应用 + 下载气泡页（Electron 以独立 WebContentsView 悬浮加载）。

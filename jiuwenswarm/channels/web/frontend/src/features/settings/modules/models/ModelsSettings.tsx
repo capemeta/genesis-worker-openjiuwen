@@ -16,6 +16,9 @@ import {
   type SettingsTabDefinition,
 } from '../../components';
 import { useSettingsServices } from '../../services/SettingsServicesProvider';
+import { FEATURE_UPSTREAM_FREE_MODELS } from '../../../../featureFlags';
+import { GenesisAccountModelCard } from '../../../../genesis/auth/GenesisAccountModelCard';
+import { GenesisOrgModelsSection } from '../../../../genesis/models/GenesisOrgModelsSection';
 import { FreeModelsSettings } from './FreeModelsSettings';
 import { ModelDialog } from './ModelDialog';
 import { ModelGroupDialog } from './ModelGroupDialog';
@@ -718,7 +721,14 @@ export function ModelsSettings({ tabs, defaultTab, disabled = false }: ModelsSet
         testIdPrefix="settings-models"
         renderPanel={(activeTab) => activeTab === 'models' ? (
         <div className={'settings-models__models-pane'}>
-          <FreeModelsSettings onSaved={checkRefreshStatus} />
+          {FEATURE_UPSTREAM_FREE_MODELS ? (
+            <FreeModelsSettings onSaved={checkRefreshStatus} />
+          ) : (
+            <>
+              <GenesisAccountModelCard onSynced={checkRefreshStatus} />
+              <GenesisOrgModelsSection onSynced={checkRefreshStatus} />
+            </>
+          )}
           <SettingsSection
             title={t('settingsPanel.models.customModels')}
             separatedRows

@@ -1,0 +1,532 @@
+.genesis-auth-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(15, 23, 42, 0.38);
+  backdrop-filter: blur(4px);
+}
+
+.genesis-auth-dialog {
+  width: 100%;
+  max-width: 480px;
+  max-height: calc(100vh - 40px);
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-primary, #ffffff);
+  border: 1px solid var(--border-color, #e6ecf5);
+  border-radius: 16px;
+  box-shadow: 0 20px 48px rgba(15, 23, 42, 0.16);
+  overflow: hidden;
+  color: var(--text-primary, #0f172a);
+}
+
+.genesis-auth-dialog__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 20px 22px 14px;
+  background: linear-gradient(180deg, rgba(37, 99, 235, 0.05) 0%, rgba(255, 255, 255, 0) 100%);
+}
+
+.genesis-auth-dialog__brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.genesis-auth-dialog__logo {
+  flex-shrink: 0;
+  border-radius: 10px;
+}
+
+.genesis-auth-dialog__title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--text-primary, #0f172a);
+}
+
+.genesis-auth-dialog__subtitle {
+  margin: 3px 0 0;
+  font-size: 12.5px;
+  color: var(--text-secondary, #64748b);
+  line-height: 1.45;
+}
+
+.genesis-auth-dialog__close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-secondary, #64748b);
+  cursor: pointer;
+}
+
+.genesis-auth-dialog__close:hover {
+  background: var(--bg-hover, #f1f5f9);
+  color: var(--text-primary, #0f172a);
+}
+
+.genesis-auth-tabs {
+  display: flex;
+  gap: 6px;
+  padding: 0 22px 12px;
+  border-bottom: 1px solid var(--border-color, #e6ecf5);
+}
+
+.genesis-auth-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-secondary, #64748b);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.genesis-auth-tab:hover {
+  background: var(--bg-hover, #f4f7fc);
+  color: var(--text-primary, #0f172a);
+}
+
+.genesis-auth-tab--active {
+  background: rgba(37, 99, 235, 0.09);
+  border-color: rgba(37, 99, 235, 0.22);
+  color: var(--primary-color, #2563eb);
+}
+
+.genesis-auth-dialog__body {
+  padding: 18px 22px 22px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.genesis-auth-error {
+  border-radius: 12px;
+  padding: 12px 14px;
+  border: 1px solid #fecaca;
+  background: #fef2f2;
+  color: #991b1b;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.genesis-auth-error--warning {
+  border-color: #fde68a;
+  background: #fffbeb;
+  color: #92400e;
+}
+
+.genesis-auth-error--info {
+  border-color: #bfdbfe;
+  background: #eff6ff;
+  color: #1e40af;
+}
+
+.genesis-auth-error__head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.genesis-auth-error__icon {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.genesis-auth-error__copy {
+  min-width: 0;
+  flex: 1;
+}
+
+.genesis-auth-error__title {
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.genesis-auth-error__hint {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  line-height: 1.55;
+  opacity: 0.92;
+  word-break: break-word;
+}
+
+.genesis-auth-error__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.genesis-auth-error__detail-wrap {
+  border-top: 1px dashed rgba(15, 23, 42, 0.14);
+  padding-top: 8px;
+}
+
+.genesis-auth-error__detail-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-size: 12px;
+  opacity: 0.78;
+  cursor: pointer;
+}
+
+.genesis-auth-chevron--open {
+  transform: rotate(180deg);
+}
+
+.genesis-auth-error__detail {
+  display: block;
+  margin-top: 6px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.06);
+  font-size: 11.5px;
+  line-height: 1.45;
+  word-break: break-all;
+}
+
+.genesis-auth-chip-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(15, 23, 42, 0.14);
+  background: rgba(255, 255, 255, 0.85);
+  color: var(--text-primary, #0f172a);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.genesis-auth-chip-btn:hover:not(:disabled) {
+  background: #ffffff;
+  border-color: rgba(37, 99, 235, 0.38);
+  color: var(--primary-color, #2563eb);
+}
+
+.genesis-auth-chip-btn--primary {
+  background: var(--primary-color, #2563eb);
+  border-color: var(--primary-color, #2563eb);
+  color: #ffffff;
+}
+
+.genesis-auth-chip-btn--primary:hover:not(:disabled) {
+  background: #1d4ed8;
+  color: #ffffff;
+}
+
+.genesis-auth-probe-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--bg-secondary, #f8fafc);
+  border: 1px solid var(--border-color, #e6ecf5);
+  font-size: 12.5px;
+}
+
+.genesis-auth-probe-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.genesis-auth-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.genesis-auth-dot--ok {
+  background: #16a34a;
+}
+
+.genesis-auth-dot--warn {
+  background: #d97706;
+}
+
+.genesis-auth-dot--err {
+  background: #dc2626;
+}
+
+.genesis-auth-dot--muted {
+  background: #94a3b8;
+}
+
+.genesis-auth-probe-label {
+  font-weight: 600;
+  color: var(--text-primary, #0f172a);
+  flex-shrink: 0;
+}
+
+.genesis-auth-probe-msg {
+  color: var(--text-secondary, #475569);
+  word-break: break-word;
+}
+
+.genesis-auth-login-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.genesis-auth-signed-in-box {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+}
+
+.genesis-auth-signed-in-icon {
+  color: #2563eb;
+  flex-shrink: 0;
+}
+
+.genesis-auth-signed-in-name {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #1e3a8a;
+}
+
+.genesis-auth-signed-in-meta {
+  font-size: 12px;
+  color: #3b82f6;
+}
+
+.genesis-auth-benefits {
+  margin: 0;
+  padding: 12px 14px 12px 30px;
+  border-radius: 12px;
+  background: var(--bg-secondary, #f8fafc);
+  border: 1px solid var(--border-color, #e6ecf5);
+  font-size: 13px;
+  line-height: 1.75;
+  color: var(--text-secondary, #334155);
+}
+
+.genesis-auth-waiting-card {
+  padding: 16px;
+  border-radius: 12px;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.genesis-auth-waiting-card__head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.genesis-auth-waiting-card__spinner {
+  color: #2563eb;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.genesis-auth-waiting-card__title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #1e3a8a;
+}
+
+.genesis-auth-waiting-card__desc {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: #1e40af;
+}
+
+.genesis-auth-waiting-card__actions {
+  display: flex;
+  gap: 8px;
+}
+
+.genesis-auth-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 38px;
+  padding: 0 16px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+}
+
+.genesis-auth-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.genesis-auth-btn--full {
+  width: 100%;
+  height: 42px;
+}
+
+.genesis-auth-btn--primary {
+  background: var(--primary-color, #2563eb);
+  color: #ffffff;
+}
+
+.genesis-auth-btn--primary:hover:not(:disabled) {
+  background: #1d4ed8;
+}
+
+.genesis-auth-btn--ghost {
+  background: var(--bg-primary, #ffffff);
+  border-color: var(--border-color, #dbe3f0);
+  color: var(--text-primary, #0f172a);
+}
+
+.genesis-auth-btn--ghost:hover:not(:disabled) {
+  background: var(--bg-hover, #f4f7fc);
+  border-color: rgba(37, 99, 235, 0.32);
+}
+
+.genesis-auth-footer-note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--text-muted, #64748b);
+}
+
+.genesis-auth-link-btn {
+  border: none;
+  background: transparent;
+  color: var(--primary-color, #2563eb);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  padding: 0;
+  flex-shrink: 0;
+}
+
+.genesis-auth-link-btn:hover {
+  text-decoration: underline;
+}
+
+.genesis-auth-config-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.genesis-auth-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-secondary, #334155);
+}
+
+.genesis-auth-field input {
+  height: 36px;
+  padding: 0 11px;
+  border-radius: 9px;
+  border: 1px solid var(--border-color, #dbe3f0);
+  background: var(--bg-primary, #ffffff);
+  color: var(--text-primary, #0f172a);
+  font-size: 13px;
+  outline: none;
+}
+
+.genesis-auth-field input:focus {
+  border-color: var(--primary-color, #2563eb);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+.genesis-auth-field-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.genesis-auth-callback-box {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--bg-secondary, #f8fafc);
+  border: 1px solid var(--border-color, #e6ecf5);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.genesis-auth-callback-box__label {
+  font-size: 11.5px;
+  color: var(--text-secondary, #64748b);
+}
+
+.genesis-auth-callback-box__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.genesis-auth-callback-box__row code {
+  font-size: 11.5px;
+  color: var(--text-primary, #0f172a);
+  word-break: break-all;
+}
+
+.genesis-auth-config-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding-top: 4px;
+}
+
+@keyframes genesis-auth-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.genesis-auth-spin {
+  animation: genesis-auth-spin 0.9s linear infinite;
+}

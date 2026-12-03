@@ -2,6 +2,7 @@ export type FrontendPlatform = 'web' | 'harmony';
 
 export type SidebarNavKey =
   | 'chat'
+  | 'library'
   | 'skills'
   | 'rea'
   | 'agents'

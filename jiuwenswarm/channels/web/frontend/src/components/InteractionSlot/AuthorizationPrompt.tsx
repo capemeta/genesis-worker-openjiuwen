@@ -13,14 +13,15 @@
  * 动作按钮 hover 说明用 portal 挂到 body，避免被容器 overflow 截断。
  */
 
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { ShieldCheck, ChevronDown } from 'lucide-react';
+import { Check, ChevronDown, Copy, Loader2, ShieldAlert } from 'lucide-react';
 import type { AskUserQuestionPayload, Question, UserAnswer } from '../../types';
 import { formatToolArguments } from '../../utils';
+import { writeClipboard } from '../../utils/writeClipboard';
 import {
   buildAuthorizationAnswers,
   canApplyAuthorizationAction,
@@ -44,6 +45,18 @@ const PROSE_CLS =
 /** 首个非空行，用于收起态渲染。 */
 function firstLine(text: string): string {
   return (text || '').split('\n').map((l) => l.trim()).find(Boolean) ?? '';
+}
+
+const COMMAND_PREFIX_RE =
+  /^(?:exec|bash|sh|zsh|cmd|powershell|pwsh|python3?|node|npm|pnpm|yarn|uv|git|curl|wget|rm|mv|cp|chmod|chown|sudo|docker|kubectl|ssh|scp|tar|cat|sed|awk)\b/i;
+const PATH_LIKE_RE = /(?:[A-Za-z]:\\|\/[\w.-]+\/|~\/|\.\.?\/)/;
+const MARKDOWN_SYNTAX_RE = /(?:^#{1,6}\s|^[-*+]\s|^>\s|\*\*|\[[^\]]+\]\([^)]+\))/;
+
+/** 判断收起态单行摘要是否更像命令或文件路径，便于切换等宽字体提升审阅可读性。 */
+function looksLikeCommandText(text: string): boolean {
+  const trimmed = text.trim();
+  if (!trimmed || MARKDOWN_SYNTAX_RE.test(trimmed)) return false;
+  return COMMAND_PREFIX_RE.test(trimmed) || PATH_LIKE_RE.test(trimmed);
 }
 
 export function formatPermissionPayload(payload: unknown): string {
@@ -127,20 +140,32 @@ export function AuthorizationQuestionDetails({
   );
 }
 
-/** hover 说明气泡：portal 到 body，始终最上层、不被容器截断。 */
-function HoverTip({ text, children }: { text: string; children: React.ReactNode }) {
+/** hover 说明气泡：portal 到 body，始终最上层、不被容器截断且自动避让视口边缘。 */
+function HoverTip({
+  text,
+  className,
+  children,
+}: {
+  text: string;
+  className?: string;
+  children: React.ReactNode;
+}) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
 
   const show = useCallback(() => {
     const rect = wrapRef.current?.getBoundingClientRect();
-    if (rect) setPos({ left: rect.left + rect.width / 2, top: rect.top - 8 });
+    if (!rect) return;
+    const centerX = rect.left + rect.width / 2;
+    const vw = typeof window !== 'undefined' ? window.innerWidth : 0;
+    const clampedX = vw > 300 ? Math.min(Math.max(centerX, 144), vw - 144) : centerX;
+    setPos({ left: clampedX, top: rect.top - 10 });
   }, []);
   const hide = useCallback(() => setPos(null), []);
 
   return (
     <div
-      className="auth-prompt__action-wrap"
+      className={className ? `auth-prompt__action-wrap ${className}` : 'auth-prompt__action-wrap'}
       ref={wrapRef}
       onMouseEnter={show}
       onMouseLeave={hide}
@@ -167,7 +192,17 @@ function HoverTip({ text, children }: { text: string; children: React.ReactNode 
 export function AuthorizationPrompt({ pending, onSubmit }: AuthorizationPromptProps) {
   const { t, i18n } = useTranslation();
   const [expanded, setExpanded] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
+  const [submittingKey, setSubmittingKey] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const submitting = submittingKey !== null;
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
   const questions = pending.questions ?? [];
   const primary = questions[0];
@@ -193,25 +228,48 @@ export function AuthorizationPrompt({ pending, onSubmit }: AuthorizationPromptPr
   );
 
   const handlePick = useCallback(
-    async (picked: ResolvedAction) => {
+    async (picked: ResolvedAction, actionKey: string) => {
       if (submitting) return;
       // 先装配答案：对不上就不提交，且不能占住 submitting。
       const answers = buildAuthorizationAnswers(questions, picked, smart);
       if (!answers) return;
-      setSubmitting(true);
+      setSubmittingKey(actionKey);
       try {
         await onSubmit(pending.request_id, answers, pending.source);
       } finally {
-        setSubmitting(false);
+        setSubmittingKey(null);
       }
     },
     [submitting, onSubmit, pending, questions, smart],
   );
 
+  const copyPayload = useMemo(
+    () =>
+      questions
+        .map((q) => (q.question || '').trim())
+        .filter(Boolean)
+        .join('\n\n'),
+    [questions],
+  );
+
+  const handleCopy = useCallback(async () => {
+    if (!copyPayload) return;
+    const ok = await writeClipboard(copyPayload);
+    if (!ok) return;
+    setCopied(true);
+    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = setTimeout(() => {
+      setCopied(false);
+      copyTimerRef.current = null;
+    }, 1500);
+  }, [copyPayload]);
+
   if (!primary) return null;
 
   const fallbackTitle = isConfirm ? t('authPrompt.titleConfirm') : t('authPrompt.title');
   const title = translatePermissionText(primary.header, i18n.language).trim() || fallbackTitle;
+  const collapsedSummary = translatePermissionText(firstLine(primary.question), i18n.language);
+  const isMonoPreview = !expanded && looksLikeCommandText(collapsedSummary);
 
   return (
     <div
@@ -240,12 +298,14 @@ export function AuthorizationPrompt({ pending, onSubmit }: AuthorizationPromptPr
         }}
       >
         <div className="auth-prompt__head" data-testid="interaction-slot-auth-head">
-          <ShieldCheck
-            className="auth-prompt__icon"
-            size={15}
-            strokeWidth={2}
-            data-testid="interaction-slot-auth-icon"
-          />
+          <span className="auth-prompt__badge" aria-hidden="true">
+            <ShieldAlert
+              className="auth-prompt__icon"
+              size={15}
+              strokeWidth={2.1}
+              data-testid="interaction-slot-auth-icon"
+            />
+          </span>
           <span
             className="auth-prompt__title"
             title={title}
@@ -258,55 +318,101 @@ export function AuthorizationPrompt({ pending, onSubmit }: AuthorizationPromptPr
               ({count})
             </span>
           )}
+        </div>
+
+        <span className="auth-prompt__toggle" data-testid="interaction-slot-auth-toggle">
+          <span className="auth-prompt__toggle-label">
+            {expanded ? t('authPrompt.collapse') : t('authPrompt.expand')}
+          </span>
           <ChevronDown
             className={`auth-prompt__chevron${expanded ? ' auth-prompt__chevron--open' : ''}`}
             size={14}
             strokeWidth={2}
             data-testid="interaction-slot-auth-chevron"
           />
-        </div>
-
-        {/* 动作按钮区不触发展开/收起 */}
-        <div className="auth-prompt__actions" onClick={(e) => e.stopPropagation()} data-testid="interaction-slot-auth-actions">
-          {actions.map((action) => (
-            <HoverTip
-              text={action.applicable ? action.tip : t('authPrompt.unavailable')}
-              key={action.semantic + action.option.label}
-            >
-              <button
-                type="button"
-                className={`auth-prompt__btn auth-prompt__btn--${action.semantic}`}
-                disabled={submitting || !action.applicable}
-                aria-disabled={!action.applicable}
-                title={action.applicable ? undefined : t('authPrompt.unavailable')}
-                onClick={() => handlePick(action)}
-                data-testid="interaction-slot-auth-action-button"
-                data-variant={action.semantic}
-              >
-                {action.label}
-              </button>
-            </HoverTip>
-          ))}
-        </div>
+        </span>
       </div>
 
       <div
-        className={
-          expanded
-            ? `auth-prompt__body ${PROSE_CLS}`
-            : 'auth-prompt__body auth-prompt__body--collapsed'
-        }
-        style={{ color: 'var(--color-text-primary)' }}
-        data-testid="interaction-slot-auth-body"
-        data-variant={expanded ? 'expanded' : 'collapsed'}
+        className={`auth-prompt__surface${isMonoPreview ? ' auth-prompt__surface--mono' : ''}${
+          expanded ? ' auth-prompt__surface--expanded' : ' auth-prompt__surface--collapsed'
+        }`}
+        onClick={() => {
+          if (expanded) return;
+          const selectedText = typeof window !== 'undefined' ? window.getSelection?.()?.toString() : '';
+          if (!selectedText) setExpanded(true);
+        }}
       >
-        {expanded ? (
-          <AuthorizationQuestionDetails questions={questions} requestId={pending.request_id} />
-        ) : (
-          <ReactMarkdown remarkPlugins={[remarkGfm]}>
-            {translatePermissionText(firstLine(primary.question), i18n.language)}
-          </ReactMarkdown>
+        <div
+          className={
+            expanded
+              ? `auth-prompt__body ${PROSE_CLS}`
+              : 'auth-prompt__body auth-prompt__body--collapsed'
+          }
+          data-testid="interaction-slot-auth-body"
+          data-variant={expanded ? 'expanded' : 'collapsed'}
+        >
+          {expanded ? (
+            <AuthorizationQuestionDetails questions={questions} requestId={pending.request_id} />
+          ) : (
+            <ReactMarkdown remarkPlugins={[remarkGfm]}>{collapsedSummary}</ReactMarkdown>
+          )}
+        </div>
+        {copyPayload && (
+          <button
+            type="button"
+            className={`auth-prompt__copy${copied ? ' auth-prompt__copy--copied' : ''}`}
+            aria-label={copied ? t('authPrompt.copied') : t('authPrompt.copy')}
+            title={copied ? t('authPrompt.copied') : t('authPrompt.copy')}
+            onClick={(e) => {
+              e.stopPropagation();
+              void handleCopy();
+            }}
+            data-testid="interaction-slot-auth-copy-button"
+            data-variant={copied ? 'copied' : 'idle'}
+          >
+            {copied ? <Check size={13} strokeWidth={2.2} /> : <Copy size={13} strokeWidth={1.9} />}
+          </button>
         )}
+      </div>
+
+      {/* 动作按钮区位于底部独立操作栏，不触发展开/收起 */}
+      <div
+        className="auth-prompt__footer"
+        onClick={(e) => e.stopPropagation()}
+        data-testid="interaction-slot-auth-footer"
+      >
+        <div
+          className="auth-prompt__actions"
+          data-testid="interaction-slot-auth-actions"
+        >
+          {actions.map((action) => {
+            const actionKey = action.semantic + action.option.label;
+            const isBusy = submittingKey === actionKey;
+            return (
+              <HoverTip
+                text={action.applicable ? action.tip : t('authPrompt.unavailable')}
+                className={action.semantic === 'reject' ? 'auth-prompt__action-wrap--reject' : undefined}
+                key={actionKey}
+              >
+                <button
+                  type="button"
+                  className={`auth-prompt__btn auth-prompt__btn--${action.semantic}`}
+                  disabled={submitting || !action.applicable}
+                  aria-disabled={!action.applicable}
+                  aria-busy={isBusy || undefined}
+                  title={action.applicable ? undefined : t('authPrompt.unavailable')}
+                  onClick={() => handlePick(action, actionKey)}
+                  data-testid="interaction-slot-auth-action-button"
+                  data-variant={action.semantic}
+                >
+                  {isBusy && <Loader2 className="auth-prompt__btn-spinner" size={13} strokeWidth={2.2} />}
+                  <span>{action.label}</span>
+                </button>
+              </HoverTip>
+            );
+          })}
+        </div>
       </div>
     </div>
   );

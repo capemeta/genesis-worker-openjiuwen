@@ -41,12 +41,21 @@ import {
   getSourceLabel,
   isAdminManagedSkill,
   isBuiltinSkill,
+  isGenesisPlatformSkill,
   isLocalSkill,
   isPrebuiltSkill,
   normalizeSkillItem,
   shouldShowEnableSwitch,
   transformSkillContentImages,
 } from './skillPanelUtils';
+import { useGenesisAuthStore } from '../../genesis/auth/useGenesisAuthStore';
+import {
+  formatGenesisBlockedReason,
+  GenesisSkillsApiError,
+} from '../../genesis/skills/genesisSkillsApi';
+import { installCuratedSkill } from '../../genesis/skills/curatedSkillsApi';
+import { GenesisOrgSkillsSection } from '../../genesis/skills/GenesisOrgSkillsSection';
+import { useGenesisSkillsStore } from '../../genesis/skills/useGenesisSkillsStore';
 import { FilterDropdown, MySkillGoTryButton, TopAnchorTooltip } from './SkillPanelWidgets';
 import { SkillToasts } from './SkillToasts';
 import { SkillGraphTab } from './SkillGraphTab';
@@ -108,7 +117,7 @@ async function requestRebuildStatus(
   }
 }
 
-type MySkillsSubTab = 'all' | 'enabled' | 'disabled' | 'builtin' | 'prebuilt' | 'user' | 'local';
+type MySkillsSubTab = 'all' | 'enabled' | 'disabled' | 'builtin' | 'prebuilt' | 'user' | 'local' | 'org';
 // 「我的技能」类型胶囊：与技能广场的口径一致（技能 / 团队技能 / 多模态 / 技能包）。
 // 不选中任何胶囊 = 全部。
 type MySkillsKindTab = 'skill' | 'team' | 'multimodal' | 'packs';
@@ -136,6 +145,7 @@ const MY_SKILLS_EMPTY_KEY: Record<MySkillsSubTab, string> = {
   prebuilt: 'skills.noPrebuiltSkills',
   user: 'skills.noUserSkills',
   local: 'skills.noLocalSkills',
+  org: 'skills.noMatches',
 };
 
 function MySkillsGroupHeader({ label }: { label: string }) {
@@ -276,6 +286,26 @@ export function SkillPanel({
   const [detailMenuOpen, setDetailMenuOpen] = useState(false);
   const [exportingSkill, setExportingSkill] = useState(false);
   const [synthesizeTooltip, setSynthesizeTooltip] = useState<{ left: number; top: number } | null>(null);
+
+  const genesisAuthenticated = useGenesisAuthStore((s) => s.authenticated);
+  const genesisInstalledStatus = useGenesisSkillsStore((s) => s.installedStatus);
+  const fetchGenesisCatalog = useGenesisSkillsStore((s) => s.fetchCatalog);
+  const fetchGenesisInstalledStatus = useGenesisSkillsStore((s) => s.fetchInstalledStatus);
+  const verifyGenesisInstalled = useGenesisSkillsStore((s) => s.verifyInstalled);
+  const installGenesisSkill = useGenesisSkillsStore((s) => s.installSkill);
+
+  const hasOrgSkills = genesisAuthenticated || Object.keys(genesisInstalledStatus).length > 0;
+  useEffect(() => {
+    if (!isActive) return;
+    if (activeTab === 'my') {
+      void fetchGenesisInstalledStatus();
+    }
+  }, [isActive, activeTab, genesisAuthenticated, fetchGenesisInstalledStatus]);
+  useEffect(() => {
+    if (!hasOrgSkills && mySkillsSubTab === 'org') {
+      setMySkillsSubTab('all');
+    }
+  }, [hasOrgSkills, mySkillsSubTab]);
 
   // 企业版：模板未开启「上传本地Skill」时关闭已打开的上传弹窗。
   useEffect(() => {
@@ -528,6 +558,19 @@ export function SkillPanel({
       const installKey = skill.identifier || skill.asset_id;
       setActionTarget(`install:${installKey}`);
       try {
+        if (skill.source === 'curated_local') {
+          const skillId = skill.identifier || skill.name;
+          const res = await installCuratedSkill(skillId, { force: false });
+          showMessage(
+            'success',
+            t('skills.messages.installed', {
+              name: skill.display_name || res.item?.display_name || skill.name,
+            }),
+          );
+          await fetchSkills();
+          return;
+        }
+
         type InstallPayload = {
           success: boolean;
           cancelled?: boolean;
@@ -1213,6 +1256,9 @@ export function SkillPanel({
         // 用户自装：广场等安装的 source_type=user；本地扫描/导入单独进「本地」页签
         filtered = filtered.filter((s) => s.source_type === 'user' && !isLocalSkill(s));
         break;
+      case 'org':
+        filtered = filtered.filter((s) => isGenesisPlatformSkill(s) || Boolean(genesisInstalledStatus[s.name]));
+        break;
       default:
         // 企业版「全部」：本地 > 用户自装 > 预置 > 内置
         if (enterpriseEdition) {
@@ -1228,7 +1274,7 @@ export function SkillPanel({
         break;
     }
     return filtered;
-  }, [visibleSkills, mySkillsSubTab, installedSkillNames, enterpriseEdition]);
+  }, [visibleSkills, mySkillsSubTab, installedSkillNames, enterpriseEdition, genesisInstalledStatus]);
 
   /**
    * 企业技能源面板安装态对照：只传带 origin 的已装技能 + 需名称回退的 builtin/prebuilt。
@@ -1433,9 +1479,12 @@ export function SkillPanel({
     const labelTags: string[] = [];
     const builtinCard = isBuiltinSkill(skill);
     const prebuiltCard = isPrebuiltSkill(skill);
-    const localCard = isLocalSkill(skill);
+    const curatedCard = skill.source === 'curated_local' || Boolean(skill.origin?.startsWith('curated-local:'));
+    const localCard = !curatedCard && isLocalSkill(skill);
     // 内置/预置/本地已有类型标签，不再重复写「来源：…」
-    if (!builtinCard && !prebuiltCard && !localCard) {
+    if (curatedCard) {
+      labelTags.push(`${t('skills.sourceLabel')}: ${t('skills.source.curatedLocal')}`);
+    } else if (!builtinCard && !prebuiltCard && !localCard) {
       labelTags.push(
         `${t('skills.sourceLabel')}: ${getSourceLabel(skill.source, t, skill.is_builtin_source, skill.source_type)}`,
       );
@@ -1452,8 +1501,21 @@ export function SkillPanel({
         labelTags.push(t('skills.memberCountSuffix', { count: skill.member_count }));
       }
     }
-    // 仅真正的内置/预置/本地打标签；广场用户自装即使与内置同名也不标「内置」
-    if (prebuiltCard) {
+    const genesisStatus = genesisInstalledStatus[skill.name];
+    const isGenesisCard = isGenesisPlatformSkill(skill) || Boolean(genesisStatus);
+    // 仅真正的内置/预置/本地/组织打标签；广场用户自装即使与内置同名也不标「内置」
+    if (isGenesisCard) {
+      labelTags.push(genesisStatus?.org_name ? `启元AI · ${genesisStatus.org_name}` : '启元AI 组织');
+      if (genesisStatus?.status === 'blocked') {
+        labelTags.push(`已失效：${formatGenesisBlockedReason(genesisStatus.reason_code)}`);
+      } else if (genesisStatus?.latest_version?.update_available) {
+        labelTags.push(`可升级至 v${genesisStatus.latest_version.version_label}`);
+      } else if (genesisStatus?.status === 'pending_verify') {
+        labelTags.push('只读托管 · 任务启动时核验');
+      } else {
+        labelTags.push('只读托管');
+      }
+    } else if (prebuiltCard) {
       labelTags.push(t('skills.mySkillsTabs.prebuilt'));
     } else if (builtinCard) {
       labelTags.push(t('skills.mySkillsTabs.builtin'));
@@ -1477,21 +1539,23 @@ export function SkillPanel({
               </button>
               <div className="hidden group-hover:block">
                 <div className="dropdown-menu">
-                  <button
-                    onClick={
-                      isDisabled
-                        ? undefined
-                        : (e: React.MouseEvent) => {
-                            e.stopPropagation();
-                            handleEditSkill(skill.name, skill.skill_type);
-                          }
-                    }
-                    disabled={isDisabled}
-                    className="flex items-center w-full px-3 py-2 text-xs text-left text-text hover:bg-secondary disabled:opacity-40 disabled:cursor-not-allowed"
-                    data-testid="skill-panel-my-skill-card-menu-edit"
-                  >
-                    {t('skills.actions.edit')}
-                  </button>
+                  {!isGenesisCard ? (
+                    <button
+                      onClick={
+                        isDisabled
+                          ? undefined
+                          : (e: React.MouseEvent) => {
+                              e.stopPropagation();
+                              handleEditSkill(skill.name, skill.skill_type);
+                            }
+                      }
+                      disabled={isDisabled}
+                      className="flex items-center w-full px-3 py-2 text-xs text-left text-text hover:bg-secondary disabled:opacity-40 disabled:cursor-not-allowed"
+                      data-testid="skill-panel-my-skill-card-menu-edit"
+                    >
+                      {t('skills.actions.edit')}
+                    </button>
+                  ) : null}
                   <button
                     onClick={
                       isUninstalling
@@ -1687,6 +1751,13 @@ export function SkillPanel({
             } else if (activeTab === 'my' || activeTab === 'marketplace') {
               setSearch('');
               fetchSkills(true);
+              if (genesisAuthenticated) {
+                if (activeTab === 'marketplace') {
+                  void fetchGenesisCatalog({ forceRefresh: true });
+                } else {
+                  void verifyGenesisInstalled();
+                }
+              }
             }
           }}
           className={`flex items-center gap-2 py-1.5 rounded-lg text-sm text-text-weak ${
@@ -1743,6 +1814,7 @@ export function SkillPanel({
                       ]
                     : [
                         { value: 'all', label: t('skills.mySkillsTabs.all') },
+                        ...(hasOrgSkills ? [{ value: 'org', label: '启元AI 组织技能' }] : []),
                         { value: 'enabled', label: t('skills.mySkillsTabs.enabled') },
                         { value: 'disabled', label: t('skills.mySkillsTabs.disabled') },
                         { value: 'builtin', label: t('skills.mySkillsTabs.builtin') },
@@ -1930,6 +2002,18 @@ export function SkillPanel({
           onOpenPacks={() => setMarketplaceSubView('packs')}
           onOpenMore={openHubMore}
           onBackFromMore={handleBackToHubDetail}
+          orgSkillsSlot={
+            genesisAuthenticated ? (
+              <GenesisOrgSkillsSection
+                searchKeyword={searchKeyword}
+                onInstalled={() => {
+                  void fetchSkills();
+                  void fetchGenesisInstalledStatus();
+                }}
+                onNotify={(type, text) => showMessage(type, text)}
+              />
+            ) : undefined
+          }
         />
       </>
     );
@@ -1980,6 +2064,23 @@ export function SkillPanel({
           onToggleSkillDisabled={toggleSkillDisabled}
           onGoToChat={handleGoToChat}
           onOpenPackMember={handleOpenPackMember}
+          genesisSkillStatus={genesisInstalledStatus[selectedSkill.name] ?? null}
+          onUpgradeGenesisSkill={(resourceId, versionId) => {
+            void (async () => {
+              try {
+                const res = await installGenesisSkill(resourceId, versionId);
+                showMessage('success', `已升级组织技能至 v${res.version_label}`);
+                await fetchSkills();
+                await fetchSkillDetail(selectedSkill.name);
+              } catch (err) {
+                if (err instanceof GenesisSkillsApiError) {
+                  showMessage('error', err.info.hint ? `${err.info.message}（${err.info.hint}）` : err.info.message);
+                } else {
+                  showMessage('error', '升级组织技能失败，请稍后重试');
+                }
+              }
+            })();
+          }}
         />
       ) : (
         <>

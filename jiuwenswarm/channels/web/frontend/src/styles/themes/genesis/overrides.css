@@ -1,0 +1,798 @@
+/* ==========================================================================
+   Genesis AI ("启元AI") Visual & UX Refinement Layer
+   All component-level polish is centralized here so upstream CSS files
+   remain clean and easy to merge on future official updates.
+   ========================================================================== */
+
+:root[data-theme='genesis'] {
+  --font-body: 'Inter', 'PingFang SC', 'HarmonyOS Sans SC', 'Microsoft YaHei', 'Segoe UI', system-ui, sans-serif;
+  --font-display: 'Inter', 'PingFang SC', 'HarmonyOS Sans SC', 'Microsoft YaHei', 'Segoe UI', system-ui, sans-serif;
+  --mode-rail-width: 68px;
+}
+
+:root[data-theme='genesis'] body {
+  letter-spacing: -0.004em;
+}
+
+/* ==========================================================================
+   1. Left Icon Rail & Bottom System Partition (Personal & Team Unified)
+   ========================================================================== */
+
+:root[data-theme='genesis'] .sidebar--icon-rail {
+  border-right: 1px solid #e6ecf5;
+  background: #f4f7fc;
+}
+
+:root[data-theme='genesis'] .icon-rail-logo {
+  width: 36px;
+  height: 58px;
+}
+
+:root[data-theme='genesis'] .icon-rail-logo img {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+}
+
+:root[data-theme='genesis'] .icon-rail-nav-item {
+  gap: 3px;
+  width: 58px;
+  min-height: 46px;
+  margin-bottom: 4px;
+  padding: 0;
+  border-radius: 10px;
+  color: #475569;
+  line-height: 1.2;
+  transition:
+    background-color 150ms cubic-bezier(0.16, 1, 0.3, 1),
+    color 150ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+:root[data-theme='genesis'] .icon-rail-nav-item__icon {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+}
+
+:root[data-theme='genesis'] .icon-rail-nav-item__label {
+  max-width: 56px;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+:root[data-theme='genesis'] .icon-rail-nav-item:hover {
+  background: #eaf0fa;
+  color: #0f172a;
+}
+
+:root[data-theme='genesis'] .icon-rail-nav-item--active,
+:root[data-theme='genesis'] .icon-rail-nav-item--active:hover {
+  background: #e4eeff;
+  color: #2563eb;
+}
+
+:root[data-theme='genesis'] .icon-rail-nav-item--active .icon-rail-nav-item__label {
+  font-weight: 600;
+}
+
+:root[data-theme='genesis'] .icon-rail-footer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex-shrink: 0;
+  width: 100%;
+  padding-top: 8px;
+  border-top: 1px solid #e2eaf6;
+  background: #f4f7fc;
+}
+
+:root[data-theme='genesis'] .icon-rail-footer .icon-rail-nav-item {
+  margin-bottom: 4px;
+}
+
+/* Team mode (JiuwenMate) rail visual alignment */
+:root[data-theme='genesis'] .jiuwenmate-shell {
+  --jm-blue: #2563eb;
+  --jm-blue-soft: #e4eeff;
+  --jm-border: #e6ecf5;
+  --jm-border-strong: #d0dbea;
+  --jm-muted: #f4f7fc;
+  --jm-muted-2: #f8fafd;
+  --jm-hover: #eaf0fa;
+  --jm-text: #1e293b;
+  --jm-text-2: #64748b;
+  --jm-text-3: #94a3b8;
+  --jm-dark: #2563eb;
+  --jm-dark-hover: #1d4ed8;
+}
+
+:root[data-theme='genesis'] .jiuwenmate-rail {
+  background: #f4f7fc;
+  border-right: 1px solid #e6ecf5;
+}
+
+:root[data-theme='genesis'] .jiuwenmate-rail__logo {
+  height: 58px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+:root[data-theme='genesis'] .jiuwenmate-rail__logo img {
+  display: block;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  object-fit: contain;
+}
+
+:root[data-theme='genesis'] .jiuwenmate-rail nav {
+  gap: 0;
+}
+
+:root[data-theme='genesis'] .jiuwenmate-rail nav button,
+:root[data-theme='genesis'] .jiuwenmate-rail__footer-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: 58px;
+  min-height: 46px;
+  margin-bottom: 4px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: #475569;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.2;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition:
+    background-color 150ms cubic-bezier(0.16, 1, 0.3, 1),
+    color 150ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+:root[data-theme='genesis'] .jiuwenmate-rail nav button span,
+:root[data-theme='genesis'] .jiuwenmate-rail__footer-item span {
+  max-width: 56px;
+  overflow: hidden;
+  color: inherit;
+  font-size: 11px;
+  font-weight: inherit;
+  line-height: 1.2;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:root[data-theme='genesis'] .icon-rail-nav-item__icon svg,
+:root[data-theme='genesis'] .jiuwenmate-rail nav button svg,
+:root[data-theme='genesis'] .jiuwenmate-rail__footer-item svg {
+  display: block;
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+}
+
+:root[data-theme='genesis'] .jiuwenmate-rail nav button:focus-visible,
+:root[data-theme='genesis'] .jiuwenmate-rail__footer-item:focus-visible {
+  outline: 2px solid var(--color-action-primary);
+  outline-offset: 2px;
+}
+
+:root[data-theme='genesis'] .jiuwenmate-rail nav button:hover,
+:root[data-theme='genesis'] .jiuwenmate-rail__footer-item:hover {
+  background: #eaf0fa;
+  color: #0f172a;
+}
+
+:root[data-theme='genesis'] .jiuwenmate-rail nav button[aria-pressed='true'],
+:root[data-theme='genesis'] .jiuwenmate-rail__footer-item[aria-pressed='true'] {
+  background: #e4eeff;
+  color: #2563eb;
+  font-weight: 600;
+}
+
+:root[data-theme='genesis'] .jiuwenmate-rail__footer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex-shrink: 0;
+  width: 100%;
+  padding-top: 8px;
+  border-top: 1px solid #e2eaf6;
+  background: #f4f7fc;
+}
+
+/* ==========================================================================
+   2. Conversation Sidebar (Genesis AI Assistant Signature Aesthetic)
+   ========================================================================== */
+
+:root[data-theme='genesis'] .conversation-sidebar {
+  background: #f4f7fc;
+  border-right: 1px solid #e6ecf5;
+}
+
+:root[data-theme='genesis'] .conversation-sidebar__operations {
+  gap: 8px;
+  padding-bottom: 4px;
+}
+
+/* Primary CTA button ("新建任务") styled like Genesis AI Assistant */
+:root[data-theme='genesis'] .conversation-sidebar__operations > .conversation-sidebar__new:first-child {
+  height: 38px;
+  line-height: 38px;
+  justify-content: center;
+  border-radius: 10px;
+  background: #2563eb;
+  color: #ffffff;
+  font-weight: 600;
+  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.24);
+  transition:
+    background-color 150ms ease,
+    box-shadow 150ms ease,
+    transform 120ms ease;
+}
+
+:root[data-theme='genesis'] .conversation-sidebar__operations > .conversation-sidebar__new:first-child:hover {
+  background: #1d4ed8;
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3);
+}
+
+:root[data-theme='genesis'] .conversation-sidebar__operations > .conversation-sidebar__new:first-child:active {
+  transform: scale(0.99);
+}
+
+/* Secondary operation ("定时任务") keeps clean non-conflicting resting state */
+:root[data-theme='genesis'] .conversation-sidebar__operations > .conversation-sidebar__new:not(:first-child) {
+  height: 36px;
+  border-radius: 10px;
+  padding: 0 12px;
+  color: #334155;
+  font-weight: 500;
+}
+
+:root[data-theme='genesis'] .conversation-sidebar__operations > .conversation-sidebar__new:not(:first-child):hover {
+  background: #e8eef8;
+  color: #0f172a;
+}
+
+:root[data-theme='genesis'] .conversation-sidebar__operations > .conversation-sidebar__new:not(:first-child).is-active {
+  background: #e4eeff;
+  color: #2563eb;
+  font-weight: 600;
+}
+
+/* Cron now lives in the primary left icon rail; hide the duplicate secondary sidebar entry */
+:root[data-theme='genesis'] [data-testid='multi-session-open-cron-button'] {
+  display: none;
+}
+
+/* Always keep the "+ new project" action gently visible so empty projects are never a dead end */
+:root[data-theme='genesis'] .conversation-sidebar__section-actions {
+  opacity: 0.72;
+  transition: opacity 150ms ease;
+}
+
+:root[data-theme='genesis'] .conversation-sidebar__section-heading:hover .conversation-sidebar__section-actions {
+  opacity: 1;
+}
+
+:root[data-theme='genesis'] .conversation-list-item {
+  border-radius: 9px;
+  transition:
+    background-color 140ms ease,
+    color 140ms ease;
+}
+
+:root[data-theme='genesis'] .conversation-list-item.is-active {
+  background: #e4eeff;
+  color: #1d4ed8;
+  font-weight: 500;
+}
+
+/* ==========================================================================
+   3. Category Filter Pills & Page Tabs (Replace Legacy "|" Separators)
+   ========================================================================== */
+
+:root[data-theme='genesis'] .categoryTabs {
+  font-size: 13px;
+}
+
+:root[data-theme='genesis'] .categoryTabs__viewport {
+  gap: 8px;
+  padding: 2px 0;
+  margin-bottom: 16px;
+}
+
+/* Hide legacy vertical pipe "|" separators cleanly via CSS */
+:root[data-theme='genesis'] .categoryTabs__viewport > span > span {
+  display: none;
+}
+
+:root[data-theme='genesis'] .categoryTabs__viewport button {
+  padding: 5px 14px;
+  border-radius: 9999px;
+  background: #f1f5fb;
+  color: #475569;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.4;
+  transition:
+    background-color 150ms ease,
+    color 150ms ease,
+    box-shadow 150ms ease;
+}
+
+:root[data-theme='genesis'] .categoryTabs__viewport button:hover {
+  background: #e6eefb;
+  color: #0f172a;
+}
+
+:root[data-theme='genesis'] .categoryTabs__viewport button.font-bold {
+  background: #e4eeff;
+  color: #2563eb;
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1px rgba(37, 99, 235, 0.2);
+}
+
+:root[data-theme='genesis'] .tabs > .is-active {
+  color: #0f172a;
+}
+
+:root[data-theme='genesis'] .tabs > .is-active::after {
+  height: 2.5px;
+  border-radius: 9999px;
+  background: #2563eb;
+}
+
+/* ==========================================================================
+   4. Unified Marketplace Cards & Heterogeneous Icon Harmonizer
+   ========================================================================== */
+
+/* Give card scroll containers slight top breathing room so hover borders/shadows never clip */
+:root[data-theme='genesis'] .page-scroll {
+  padding-top: 4px;
+}
+
+:root[data-theme='genesis'] .page-card {
+  height: auto;
+  min-height: 164px;
+  padding: 20px;
+  gap: 14px;
+  border-radius: 14px;
+  border: 1px solid #e6ecf5;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+  transition:
+    box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+:root[data-theme='genesis'] .page-card:hover,
+:root[data-theme='genesis'] .page-card:focus-visible {
+  border-color: #93c5fd;
+  box-shadow: 0 6px 20px rgba(37, 99, 235, 0.1);
+}
+
+:root[data-theme='genesis'] .page-card--disabled:hover,
+:root[data-theme='genesis'] .page-card--disabled:focus-visible {
+  border-color: #e6ecf5;
+  box-shadow: none;
+}
+
+:root[data-theme='genesis'] .entity-header__avatar {
+  width: 42px;
+  height: 42px;
+  border-radius: 11px;
+  background: #f1f5fb;
+  border: 1px solid rgba(37, 99, 235, 0.08);
+}
+
+:root[data-theme='genesis'] .entity-header__avatar img {
+  border-radius: 10px;
+}
+
+/* Harmonize single-letter placeholder avatars with Genesis blue gradient */
+:root[data-theme='genesis'] .entity-header__avatar-letter {
+  border-radius: 10px;
+  font-size: 16px;
+  font-weight: 700;
+  background: linear-gradient(135deg, #2563eb 0%, #4f7df3 100%) !important;
+  color: #ffffff !important;
+}
+
+:root[data-theme='genesis'] .entity-header__title {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 22px;
+  color: #0f172a;
+}
+
+:root[data-theme='genesis'] .entity-header__tag {
+  height: 21px;
+  padding: 0 8px;
+  border-radius: 6px;
+  background: #f1f5fb;
+  color: #475569;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+:root[data-theme='genesis'] .page-card__body {
+  font-size: 13px;
+  line-height: 1.62;
+  color: #64748b;
+  -webkit-line-clamp: 3;
+}
+
+:root[data-theme='genesis'] .page-card-action {
+  border-radius: 9px;
+  background: #f1f5fb;
+  color: #334155;
+}
+
+:root[data-theme='genesis'] .page-card-action:hover {
+  background: #e4eeff;
+  color: #2563eb;
+}
+
+/* Compact App Market install buttons so card titles have more breathing room */
+:root[data-theme='genesis'] .app-market-card .app-market-card-actions .ui-button,
+:root[data-theme='genesis'] .app-market-card .app-market-card-actions button {
+  height: 30px;
+  padding-inline: 11px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 500;
+  border-color: #d6e2f5;
+}
+
+:root[data-theme='genesis'] .app-market-card .app-market-card-actions .ui-button:hover,
+:root[data-theme='genesis'] .app-market-card .app-market-card-actions button:hover {
+  border-color: #2563eb;
+  color: #2563eb;
+  background: #eef4ff;
+}
+
+/* ==========================================================================
+   5. App Market System Resource Monitor — Compact Status Pill
+   ========================================================================== */
+
+:root[data-theme='genesis'] .app-market-resources {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 9999px;
+  background: #f4f7fc;
+  border: 1px solid #e2eaf6;
+  color: #475569;
+  font-size: 12px;
+  line-height: 1.3;
+}
+
+:root[data-theme='genesis'] .app-market-resources-warning {
+  display: inline-flex;
+  align-items: center;
+  max-width: 170px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin-left: 4px;
+  padding: 1px 8px;
+  border-radius: 9999px;
+  background: #fef3c7;
+  color: #b45309;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+:root[data-theme='genesis'] .app-market-resources:hover .app-market-resources-warning {
+  max-width: 420px;
+}
+
+/* ==========================================================================
+   6. Chat Workspace Composer & Calm Permission Pill
+   ========================================================================== */
+
+:root[data-theme='genesis'] .chat-input-container {
+  border-radius: 20px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+  transition:
+    border-color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+:root[data-theme='genesis'] .chat-input-container:focus-within {
+  border-color: #b8c7dc;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.07);
+}
+
+/* Home composer: avoid double-border / heavy blue glow */
+:root[data-theme='genesis'] .chat-input-container--work-home {
+  border: 1px solid #edf1f7;
+  background: #f5f8fc;
+  box-shadow: 0 2px 12px rgba(15, 23, 42, 0.04);
+}
+
+:root[data-theme='genesis'] .chat-input-container--work-home:focus-within {
+  border-color: #dce5f2;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
+}
+
+:root[data-theme='genesis'] .chat-input-container--work-home .chat-input-body {
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.03);
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+
+:root[data-theme='genesis'] .chat-input-container--work-home:focus-within .chat-input-body {
+  border-color: #b8c7dc;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+}
+
+/* Replace alarming red full-access text with a calm amber badge */
+:root[data-theme='genesis'] .chat-mode-select__trigger--danger {
+  padding: 3px 9px;
+  border-radius: 9999px;
+  background: #fff7ed;
+  border: 1px solid #fed7aa;
+  color: #b45309;
+}
+
+:root[data-theme='genesis'] .chat-mode-select__trigger--danger .chat-mode-select__icon {
+  color: #d97706;
+}
+
+:root[data-theme='genesis'] .chat-mode-select__trigger--danger:hover {
+  background: #ffedd5;
+  color: #9a3412;
+}
+
+/* ==========================================================================
+   7. Settings Center — Visual Grouping & Calibrated Model Tabs
+   ========================================================================== */
+
+:root[data-theme='genesis'] .settings-page__nav {
+  background: #f4f7fc;
+  border-right: 1px solid #e6ecf5;
+}
+
+:root[data-theme='genesis'] .settings-page__nav-button {
+  height: 36px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  color: #334155;
+}
+
+:root[data-theme='genesis'] .settings-page__nav-button[aria-current='page'] {
+  background: #e4eeff;
+  color: #2563eb;
+  font-weight: 600;
+}
+
+/* Visual group dividers across the 12 settings items (zero DOM changes) */
+:root[data-theme='genesis'] .settings-page__nav-button[data-variant='models'],
+:root[data-theme='genesis'] .settings-page__nav-button[data-variant='browser'],
+:root[data-theme='genesis'] .settings-page__nav-button[data-variant='archivedTasks'] {
+  margin-top: 12px;
+  position: relative;
+}
+
+:root[data-theme='genesis'] .settings-page__nav-button[data-variant='models']::before,
+:root[data-theme='genesis'] .settings-page__nav-button[data-variant='browser']::before,
+:root[data-theme='genesis'] .settings-page__nav-button[data-variant='archivedTasks']::before {
+  content: '';
+  position: absolute;
+  top: -8px;
+  left: 8px;
+  right: 8px;
+  height: 1px;
+  background: #e2eaf6;
+  pointer-events: none;
+}
+
+/* Calibrate oversized Models page tabs (24px -> refined 16px) */
+:root[data-theme='genesis'] .settings-models__tabs {
+  font-size: 16px;
+  line-height: 26px;
+  margin-bottom: 20px;
+}
+
+:root[data-theme='genesis'] .settings-models__tabs.tabs {
+  gap: 28px;
+  box-shadow: inset 0 -1px 0 #e6ecf5;
+}
+
+:root[data-theme='genesis'] .settings-model-card {
+  border-radius: 14px;
+  border: 1px solid #e6ecf5;
+  background: #ffffff;
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease;
+}
+
+:root[data-theme='genesis'] .settings-model-card:hover {
+  border-color: #bfdbfe;
+  box-shadow: 0 4px 16px rgba(37, 99, 235, 0.06);
+}
+
+/* ==========================================================================
+   8. ModelPicker — Genesis Organization Models Group & Unauthenticated CTA
+   ========================================================================== */
+
+:root[data-theme='genesis'] .model-select__section-header[data-variant='enterprise'] {
+  color: #1d4ed8;
+  font-weight: 600;
+}
+
+:root[data-theme='genesis'] .model-select__genesis-cta {
+  background: linear-gradient(135deg, #f3f7ff 0%, #ebf2ff 100%);
+  border: 1px solid #d7e4fb;
+  color: #1d4ed8;
+}
+
+:root[data-theme='genesis'] .model-select__genesis-cta:hover {
+  background: #e3edff;
+  border-color: #bfd4fa;
+}
+
+:root[data-theme='genesis'] .model-select__genesis-cta-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.16);
+  flex-shrink: 0;
+}
+
+/* ==========================================================================
+   9. Chat Timeline — Left-Gutter Genesis Logo Avatar (No Name)
+   ========================================================================== */
+
+/* Render the Genesis leader avatar as a clean circular badge with a subtle halo */
+:root[data-theme='genesis'] [data-avatar-kind='leader'] {
+  border-radius: 9999px;
+  background: var(--color-surface-elevated);
+  box-shadow:
+    0 2px 8px rgba(37, 99, 235, 0.14),
+    0 0 0 1px rgba(219, 234, 254, 0.85);
+}
+
+:root[data-theme='genesis'] [data-avatar-kind='leader'] img {
+  border-radius: 9999px;
+  object-fit: contain;
+}
+
+/* Hide assistant / default-leader display name in chat timeline headers */
+:root[data-theme='genesis'] .completed-work-col__avatar .chat-avatar-name,
+:root[data-theme='genesis'] .reasoning-col__avatar .chat-avatar-name,
+:root[data-theme='genesis'] .tool-group-frame__avatar .chat-avatar-name,
+:root[data-theme='genesis']
+  .team-member-message:has(> .team-member-message__header [data-avatar-kind='leader'])
+  > .team-member-message__header
+  .chat-avatar-name {
+  display: none;
+}
+
+/* Embedded / narrow timelines (Designer, FileViewer, Share Image): place avatar inline on the left */
+:root[data-theme='genesis'] .completed-work-col,
+:root[data-theme='genesis'] .reasoning-col {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+:root[data-theme='genesis'] .reasoning-col > .reasoning-panel {
+  flex: 1 1 auto;
+}
+
+:root[data-theme='genesis']
+  .team-member-message:has(> .team-member-message__header [data-avatar-kind='leader']) {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+/* Main chat workspace: guarantee left gutter room so hanging avatar never clips even with side panels open */
+:root[data-theme='genesis'] .chat-scroll .chat-content:not(.chat-content--welcome) {
+  max-width: calc(100% - 104px);
+}
+
+/* Hang the assistant logo in the left gutter so all turn rows align flush with the composer */
+:root[data-theme='genesis'] .chat-scroll .chat-timeline .completed-work-col,
+:root[data-theme='genesis'] .chat-scroll .chat-timeline .reasoning-col,
+:root[data-theme='genesis'] .chat-scroll .chat-timeline .tool-group-frame,
+:root[data-theme='genesis'] .chat-scroll .chat-timeline .assistant-row,
+:root[data-theme='genesis']
+  .chat-scroll
+  .chat-timeline
+  .team-member-message:has(> .team-member-message__header [data-avatar-kind='leader']) {
+  position: relative;
+}
+
+:root[data-theme='genesis'] .chat-scroll .chat-timeline .completed-work-col,
+:root[data-theme='genesis'] .chat-scroll .chat-timeline .reasoning-col,
+:root[data-theme='genesis']
+  .chat-scroll
+  .chat-timeline
+  .team-member-message:has(> .team-member-message__header [data-avatar-kind='leader']) {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+}
+
+:root[data-theme='genesis'] .chat-scroll .chat-timeline .completed-work-col {
+  align-items: flex-start;
+}
+
+:root[data-theme='genesis'] .chat-scroll .chat-timeline .assistant-row {
+  gap: 0;
+}
+
+:root[data-theme='genesis'] .chat-scroll .chat-timeline .tool-group-frame:not(.tool-group-frame--team) {
+  display: block;
+  gap: 0;
+}
+
+:root[data-theme='genesis'] .chat-scroll .chat-timeline .tool-group-frame--team {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+}
+
+:root[data-theme='genesis'] .chat-scroll .chat-timeline .completed-work-col__avatar,
+:root[data-theme='genesis'] .chat-scroll .chat-timeline .reasoning-col__avatar,
+:root[data-theme='genesis'] .chat-scroll .chat-timeline .tool-group-frame__avatar,
+:root[data-theme='genesis'] .chat-scroll .chat-timeline .assistant-row__avatar,
+:root[data-theme='genesis']
+  .chat-scroll
+  .chat-timeline
+  .team-member-message:has(> .team-member-message__header [data-avatar-kind='leader'])
+  > .team-member-message__header {
+  position: absolute;
+  left: -44px;
+  top: -4px;
+  width: 32px;
+  height: 32px;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+}
+
+:root[data-theme='genesis'] .chat-scroll .chat-timeline .assistant-row__avatar,
+:root[data-theme='genesis']
+  .chat-scroll
+  .chat-timeline
+  .team-member-message:has(> .team-member-message__header [data-avatar-kind='leader'])
+  > .team-member-message__header {
+  top: -3px;
+}
+
+/* Keep avatar size uniform (32px) across TurnElapsed/CompletedWorkChip (h-7) and other rows (h-8) */
+:root[data-theme='genesis'] .chat-scroll .chat-timeline .completed-work-col__avatar > div,
+:root[data-theme='genesis'] .chat-scroll .chat-timeline .reasoning-col__avatar > div,
+:root[data-theme='genesis'] .chat-scroll .chat-timeline .tool-group-frame__avatar > div,
+:root[data-theme='genesis'] .chat-scroll .chat-timeline .assistant-row__avatar > div,
+:root[data-theme='genesis']
+  .chat-scroll
+  .chat-timeline
+  .team-member-message:has(> .team-member-message__header [data-avatar-kind='leader'])
+  > .team-member-message__header
+  > div {
+  width: 32px;
+  height: 32px;
+  gap: 0;
+}

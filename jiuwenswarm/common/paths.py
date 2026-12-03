@@ -1043,6 +1043,14 @@ def _is_migration_link(path: Path) -> bool:
     )
 
 
+_WINDOWS_SHARING_VIOLATION_ERRNOS = frozenset({32, 33})
+
+
+def _is_windows_file_in_use(exc: OSError) -> bool:
+    """Return whether *exc* is a Windows sharing or lock violation (WinError 32/33)."""
+    return os.name == "nt" and getattr(exc, "winerror", None) in _WINDOWS_SHARING_VIOLATION_ERRNOS
+
+
 def _same_migration_path(old: Path, new: Path) -> bool:
     try:
         return old.samefile(new)
@@ -1062,6 +1070,15 @@ def _migrate_absorb_file(old: Path, new: Path) -> None:
             shutil.move(str(old), str(new))
         except FileNotFoundError:
             pass
+        except PermissionError as exc:
+            if not _is_windows_file_in_use(exc):
+                raise
+            logger.warning(
+                "[Migration] skipping in-use file %s -> %s (retried on next start): %s",
+                old,
+                new,
+                exc,
+            )
         return
     try:
         is_duplicate = (
@@ -1072,7 +1089,18 @@ def _migrate_absorb_file(old: Path, new: Path) -> None:
     except OSError:
         is_duplicate = False
     if is_duplicate:
-        old.unlink()
+        try:
+            old.unlink()
+        except FileNotFoundError:
+            pass
+        except PermissionError as exc:
+            if not _is_windows_file_in_use(exc):
+                raise
+            logger.warning(
+                "[Migration] skipping in-use duplicate file %s (retried on next start): %s",
+                old,
+                exc,
+            )
         return
     migrated = new.with_name(f"{new.name}.migrated")
     index = 1
@@ -1080,7 +1108,19 @@ def _migrate_absorb_file(old: Path, new: Path) -> None:
         index += 1
         migrated = new.with_name(f"{new.name}.migrated.{index}")
     new.parent.mkdir(parents=True, exist_ok=True)
-    shutil.move(str(old), str(migrated))
+    try:
+        shutil.move(str(old), str(migrated))
+    except FileNotFoundError:
+        pass
+    except PermissionError as exc:
+        if not _is_windows_file_in_use(exc):
+            raise
+        logger.warning(
+            "[Migration] skipping in-use file %s -> %s (retried on next start): %s",
+            old,
+            migrated,
+            exc,
+        )
 
 
 def _migrate_absorb(old: Path, new: Path) -> None:
@@ -1128,6 +1168,15 @@ def _move_if_absent(old: Path, new: Path) -> None:
         shutil.move(str(old), str(new))
     except FileNotFoundError:
         pass
+    except PermissionError as exc:
+        if not _is_windows_file_in_use(exc):
+            raise
+        logger.warning(
+            "[Migration] skipping in-use path %s -> %s (retried on next start): %s",
+            old,
+            new,
+            exc,
+        )
 
 
 def migrate_profile_data_root_layout() -> None:

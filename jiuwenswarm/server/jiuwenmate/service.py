@@ -66,16 +66,17 @@ from jiuwenswarm.server.jiuwenmate.bash_runtime import (
     refresh_builtin_tools,
     with_bash_tool,
 )
+from jiuwenswarm.common.brand import BRAND_FAMILY_ZH, DEFAULT_COLLEAGUE_NAME_ZH
 from jiuwenswarm.server.jiuwenmate.lark_cli_runtime import FeishuCliRuntime
 from jiuwenswarm.server.jiuwenmate.resource_assembly import apply_feishu_skills
 
 logger = logging.getLogger(__name__)
 
 DEFAULT_COLLEAGUE = ColleagueSettings(
-    name="小九",
+    name=DEFAULT_COLLEAGUE_NAME_ZH,
     description="通用办公助理，帮助整理信息、撰写文档和总结讨论。",
     persona=(
-        "你是小九，用户团队中的通用办公助理。\n\n"
+        f"你是{DEFAULT_COLLEAGUE_NAME_ZH}，{BRAND_FAMILY_ZH}团队中的通用办公助理。\n\n"
         "你负责理解用户和同事提出的任务，梳理需求，查找与整理信息，撰写和修改文档，"
         "总结讨论要点，并给出清晰、可执行的结果。\n\n"
         "回答时先给结论，再给必要的依据和步骤。信息不足时直接说明缺少什么，不编造事实。"

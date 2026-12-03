@@ -1,0 +1,181 @@
+.genesis-model-account-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  margin-bottom: 16px;
+  border-radius: 12px;
+  border: 1px solid rgba(37, 99, 235, 0.18);
+  background: linear-gradient(135deg, rgba(37, 99, 235, 0.05) 0%, rgba(244, 247, 252, 0.9) 100%);
+}
+
+.genesis-model-account-card--signed-in {
+  border-color: rgba(37, 99, 235, 0.22);
+  background: linear-gradient(135deg, rgba(239, 246, 255, 0.85) 0%, #ffffff 100%);
+}
+
+.genesis-model-account-card__logo {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  flex-shrink: 0;
+}
+
+.genesis-model-account-card__copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.genesis-model-account-card__title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--text-primary, #0f172a);
+}
+
+.genesis-model-account-card__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.genesis-model-account-card__badge--ok {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.genesis-model-account-card__badge--warn {
+  background: #fef3c7;
+  color: #b45309;
+}
+
+.genesis-model-account-card__desc {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text-secondary, #475569);
+}
+
+.genesis-model-account-card__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.genesis-model-account-card__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 13px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.genesis-model-account-card__btn--primary {
+  background: var(--primary-color, #2563eb);
+  color: #ffffff;
+}
+
+.genesis-model-account-card__btn--primary:hover {
+  background: #1d4ed8;
+}
+
+.genesis-model-account-card__btn--ghost {
+  background: #ffffff;
+  border-color: var(--border-color, #dbe3f0);
+  color: var(--text-primary, #0f172a);
+}
+
+.genesis-model-account-card__btn--ghost:hover {
+  border-color: rgba(37, 99, 235, 0.35);
+  color: var(--primary-color, #2563eb);
+}
+
+.genesis-model-account-card__icon-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  border: 1px solid var(--border-color, #dbe3f0);
+  background: #ffffff;
+  color: var(--text-secondary, #475569);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.genesis-model-account-card__icon-btn:hover:not(:disabled) {
+  border-color: rgba(37, 99, 235, 0.35);
+  color: var(--primary-color, #2563eb);
+}
+
+.genesis-model-account-card__icon-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.genesis-model-account-card__count-pill {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.genesis-model-account-card__quota {
+  margin-top: 8px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.genesis-model-account-card__quota-label {
+  color: var(--text-secondary, #64748b);
+}
+
+.genesis-model-account-card__quota-track {
+  width: 128px;
+  height: 6px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  overflow: hidden;
+  display: inline-block;
+}
+
+.genesis-model-account-card__quota-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.2s ease;
+}
+
+.genesis-model-account-card__quota-fill--normal {
+  background: #2563eb;
+}
+
+.genesis-model-account-card__quota-fill--warn {
+  background: #d97706;
+}
+
+.genesis-model-account-card__quota-fill--danger {
+  background: #dc2626;
+}
+
+.genesis-model-account-card__quota-value {
+  color: var(--text-secondary, #475569);
+  font-weight: 500;
+}

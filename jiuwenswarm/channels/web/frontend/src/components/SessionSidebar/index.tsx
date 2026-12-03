@@ -4,13 +4,12 @@
  * Redesigned sidebar with logo and navigation.
  */
 
-import { useCallback, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ArrowDownCircle, Clock, FolderKanban, LayoutGrid, MessageSquareText, Settings, Store } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { tLib } from '../../genesis/library/i18n';
 import './SessionSidebar.css';
 import PlusIcon from '../../assets/sidebar/plus.svg?react';
-import SettingsIcon from '../../assets/settings/app-navigation/settings.svg?react';
-import UpdateIcon from '../../assets/sidebar/download-update.svg?react';
-import WorkIcon from '../../assets/工作.svg?react';
 import MemoryIcon from '../../assets/memory.svg?react';
 import SkillDesignIcon from '../../assets/agent-management/agent-skill.svg?react';
 import AgentDesignIcon from '../../assets/智能体.svg?react';
@@ -22,7 +21,11 @@ import type {
   ApplicationPluginNavKey,
 } from '../../applicationPlugins/types';
 import { EnterpriseContextSwitcher } from './EnterpriseContextSwitcher';
-import { JiuwenMateModeSwitch } from '../../features/jiuwenmate/components/JiuwenMateModeSwitch';
+import { GenesisAccountDock } from '../../genesis/auth/GenesisAccountDock';
+import { GenesisModeSwitcher } from '../../genesis/GenesisModeSwitcher';
+import { GenesisMoreMenu, type GenesisMoreMenuItem } from '../../genesis/GenesisMoreMenu';
+import { isCapabilityNavKey, type CapabilityNavKey } from '../../genesis/CapabilityHubBar';
+import { useDeveloperModeEnabled } from '../../genesis/developerMode';
 import { WebUIHost, WebUINavigationHost, type WebUIStyleOverrides } from '../../features/webui';
 import { SidebarBrandLogo } from './SidebarBrandLogo';
 
@@ -82,16 +85,6 @@ const teamNavIcon = (
   </svg>
 );
 
-// "应用市场"导航图标——店面/雨棚隐喻，和"扩展"的网格图标、plugin.svg 区分开。
-const appMarketNavIcon = (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5}>
-    <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 10.5V19a1.5 1.5 0 0 0 1.5 1.5h12a1.5 1.5 0 0 0 1.5-1.5v-8.5" />
-    <path strokeLinecap="round" strokeLinejoin="round" d="M3 7.5h18v1.75a2.25 2.25 0 0 1-4.5 0 2.25 2.25 0 0 1-4.5 0 2.25 2.25 0 0 1-4.5 0 2.25 2.25 0 0 1-4.5 0Z" />
-    <path strokeLinecap="round" strokeLinejoin="round" d="M9.75 20.5v-4a1.5 1.5 0 0 1 1.5-1.5h1.5a1.5 1.5 0 0 1 1.5 1.5v4" />
-    <path strokeLinecap="round" strokeLinejoin="round" d="M5 7.5 6.7 4.9a2 2 0 0 1 1.68-.9h7.24a2 2 0 0 1 1.68.9L19 7.5" />
-  </svg>
-);
-
 const experimentsNavIcon = (
   <svg viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg" width="16.000000" height="16.000000" fill="none">
     <rect id="rsi" width="16.000000" height="16.000000" x="0.000000" y="0.000000" />
@@ -148,19 +141,21 @@ const approvalsNavIcon = (
 );
 
 const mainNavItems: NavItem[] = [
-  { key: 'chat', labelKey: 'nav.work', icon: <WorkIcon aria-hidden /> },
+  { key: 'chat', labelKey: 'nav.work', icon: <MessageSquareText size={17} strokeWidth={1.75} aria-hidden /> },
+  { key: 'library', icon: <FolderKanban size={17} strokeWidth={1.75} aria-hidden /> },
+  { key: 'cron', labelKey: 'nav.cron', icon: <Clock size={17} strokeWidth={1.75} aria-hidden /> },
   { key: 'agents', labelKey: 'nav.agent', icon: <AgentDesignIcon aria-hidden /> },
   { key: 'workspace', labelKey: 'nav.workspace', icon: workspaceNavIcon },
   { key: 'teams', labelKey: 'nav.teams', icon: teamNavIcon },
   { key: 'skills', labelKey: 'nav.skills', icon: <SkillDesignIcon aria-hidden /> },
   { key: 'rea', labelKey: 'nav.rea', icon: <img src={ReaNavIcon} alt="" width={16} height={16} /> },
   { key: 'connectorMarket', labelKey: 'nav.connectorMarket', icon: connectorMarketNavIcon },
-  { key: 'appMarket', labelKey: 'nav.appMarket', icon: appMarketNavIcon },
+  { key: 'appMarket', labelKey: 'nav.appMarket', icon: <Store size={17} strokeWidth={1.75} aria-hidden /> },
   { key: 'experiments', labelKey: 'nav.experiments', icon: experimentsNavIcon },
   { key: 'personalContext', labelKey: 'nav.personalContext', icon: personalContextNavIcon },
   { key: 'memory', labelKey: 'nav.memory', icon: <MemoryIcon aria-hidden /> },
-  { key: 'settings', labelKey: 'nav.settings', icon: <SettingsIcon aria-hidden /> },
-  { key: 'updatepanel', labelKey: 'nav.update', icon: <UpdateIcon aria-hidden /> },
+  { key: 'settings', labelKey: 'nav.settings', icon: <Settings size={17} strokeWidth={1.75} aria-hidden /> },
+  { key: 'updatepanel', labelKey: 'nav.update', icon: <ArrowDownCircle size={17} strokeWidth={1.75} aria-hidden /> },
 ];
 
 export function SessionSidebar({
@@ -175,7 +170,7 @@ export function SessionSidebar({
   onNavItemPointerDownCapture,
   onToggleJiuwenMate,
 }: SessionSidebarProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const footerMountOptions = useMemo(() => ({ notifyReady: webUIReady }), [webUIReady]);
 
   const handleNewSession = useCallback(() => {
@@ -189,7 +184,12 @@ export function SessionSidebar({
     onNavigate(nav);
   };
 
-  const getNavItemLabel = (item: NavItem) => (item.labelKey ? t(item.labelKey) : item.label || item.key);
+  const getNavItemLabel = (item: NavItem) =>
+    item.key === 'library'
+      ? tLib('navTitle', i18n.language)
+      : item.labelKey
+        ? t(item.labelKey)
+        : item.label || item.key;
   const applicationPluginItems: NavItem[] = applicationPlugins
     .filter((plugin) => plugin.enabled !== false)
     .map((plugin) => ({
@@ -201,9 +201,108 @@ export function SessionSidebar({
   const visibleMainNavItems = [...mainNavItems, ...applicationPluginItems].filter(
     (item) => !hiddenNavItems.includes(item.key),
   );
-  // 定时任务（cron）是"任务"区内与会话同级的视图，没有独立的导航图标，
-  // 因此进入定时任务时"任务"导航项也应保持选中态
-  const isNavItemActive = (item: NavItem) => activeNav === item.key || (item.key === 'chat' && activeNav === 'cron');
+  const capabilityNavKeys = useMemo(
+    () =>
+      (['agents', 'skills', 'connectorMarket'] as CapabilityNavKey[]).filter(
+        (key) => !hiddenNavItems.includes(key),
+      ),
+    [hiddenNavItems],
+  );
+  const [lastCapabilityNav, setLastCapabilityNav] = useState<CapabilityNavKey>('agents');
+
+  useEffect(() => {
+    if (isCapabilityNavKey(activeNav)) {
+      setLastCapabilityNav(activeNav);
+    }
+  }, [activeNav]);
+
+  const systemNavKeys = new Set<MainNavKey>(['updatepanel', 'settings']);
+  const advancedNavKeys = new Set<MainNavKey>(['rea', 'experiments']);
+  const primaryVisibleNavItems = useMemo(() => {
+    const result: Array<NavItem & { isCapabilityHub?: boolean }> = [];
+    let capabilityHubInserted = false;
+    for (const item of visibleMainNavItems) {
+      if (systemNavKeys.has(item.key) || advancedNavKeys.has(item.key)) continue;
+      if (isCapabilityNavKey(item.key)) {
+        if (!capabilityHubInserted) {
+          capabilityHubInserted = true;
+          result.push({
+            key: capabilityNavKeys[0] ?? 'agents',
+            labelKey: 'genesis.nav.capabilityHub',
+            icon: <LayoutGrid size={17} strokeWidth={1.75} aria-hidden />,
+            isCapabilityHub: true,
+          });
+        }
+        continue;
+      }
+      result.push(item);
+    }
+    return result;
+  }, [visibleMainNavItems, capabilityNavKeys]);
+
+  const developerModeEnabled = useDeveloperModeEnabled();
+  const advancedMenuItems = useMemo<GenesisMoreMenuItem[]>(
+    () =>
+      developerModeEnabled
+        ? visibleMainNavItems
+            .filter((item) => advancedNavKeys.has(item.key))
+            .map((item) => ({
+              key: item.key,
+              label: getNavItemLabel(item),
+              description:
+                item.key === 'rea'
+                  ? t('genesis.more.reaDesc')
+                  : t('genesis.more.rsiDesc'),
+              icon: item.icon,
+              active: activeNav === item.key,
+              onSelect: () => handleNavClick(item.key),
+            }))
+        : [],
+    [developerModeEnabled, visibleMainNavItems, activeNav, t],
+  );
+
+  // 底部系统项固定顺序：更新在上，设置在下，紧贴模式切换
+  const systemVisibleNavItems = useMemo(() => {
+    const order: MainNavKey[] = ['updatepanel', 'settings'];
+    return order
+      .map((key) => visibleMainNavItems.find((item) => item.key === key))
+      .filter((item): item is NavItem => Boolean(item));
+  }, [visibleMainNavItems]);
+  const isNavItemActive = (item: NavItem & { isCapabilityHub?: boolean }) => {
+    if (item.isCapabilityHub) return isCapabilityNavKey(activeNav);
+    return activeNav === item.key;
+  };
+
+  const handleOpenCapabilityHub = () => {
+    const target = capabilityNavKeys.includes(lastCapabilityNav)
+      ? lastCapabilityNav
+      : (capabilityNavKeys[0] ?? 'agents');
+    handleNavClick(target);
+  };
+
+  const renderNavButton = (item: NavItem & { isCapabilityHub?: boolean }) => {
+    const targetKey = item.isCapabilityHub ? (capabilityNavKeys[0] ?? 'agents') : item.key;
+    return (
+      <button
+        key={item.isCapabilityHub ? 'capabilityHub' : item.key}
+        className={`icon-rail-nav-item${isNavItemActive(item) ? ' icon-rail-nav-item--active' : ''}`}
+        onClick={() => (item.isCapabilityHub ? handleOpenCapabilityHub() : handleNavClick(item.key))}
+        onPointerDownCapture={() => onNavItemPointerDownCapture?.(targetKey)}
+        onMouseEnter={() => onNavItemHover?.(targetKey)}
+        onMouseLeave={() => onNavItemHover?.(null)}
+        data-testid="session-sidebar-nav-item"
+        data-variant={item.isCapabilityHub ? 'capabilityHub' : item.key}
+        data-model-setup-guide-target={item.key === 'settings' ? 'settings' : undefined}
+      >
+        <span className="icon-rail-nav-item__icon">{item.icon}</span>
+        <span
+          className={`icon-rail-nav-item__label${item.key === 'personalContext' ? ' icon-rail-nav-item__label--multiline' : ''}`}
+        >
+          {getNavItemLabel(item)}
+        </span>
+      </button>
+    );
+  };
 
   return (
     <aside className="sidebar sidebar--icon-rail" data-testid="session-sidebar-rail">
@@ -224,26 +323,9 @@ export function SessionSidebar({
           </button>
         )}
 
-        {visibleMainNavItems.map((item) => (
-          <button
-            key={item.key}
-            className={`icon-rail-nav-item${isNavItemActive(item) ? ' icon-rail-nav-item--active' : ''}`}
-            onClick={() => handleNavClick(item.key)}
-            onPointerDownCapture={() => onNavItemPointerDownCapture?.(item.key)}
-            onMouseEnter={() => onNavItemHover?.(item.key)}
-            onMouseLeave={() => onNavItemHover?.(null)}
-            data-testid="session-sidebar-nav-item"
-            data-variant={item.key}
-            data-model-setup-guide-target={item.key === 'settings' ? 'settings' : undefined}
-          >
-            <span className="icon-rail-nav-item__icon">{item.icon}</span>
-            <span
-              className={`icon-rail-nav-item__label${item.key === 'personalContext' ? ' icon-rail-nav-item__label--multiline' : ''}`}
-            >
-              {getNavItemLabel(item)}
-            </span>
-          </button>
-        ))}
+        {primaryVisibleNavItems.map(renderNavButton)}
+
+        <GenesisMoreMenu items={advancedMenuItems} />
 
         <WebUINavigationHost
           slotId="application.menu"
@@ -252,9 +334,10 @@ export function SessionSidebar({
           instanceClassName="flex min-w-0 w-full flex-col items-center"
           styles={pluginNavigationStyles}
         />
-        <div className="icon-rail-spacer" />
+      </div>
 
-        {/* 与 7519 一致：申请入口在底部，文档图标，与上方主导航/工作空间分离 */}
+      {/* 固定底部系统区：申请、设置、更新及双模切换永不随上方滚动条滚走 */}
+      <div className="icon-rail-footer" data-testid="session-sidebar-footer">
         {!hiddenNavItems.includes('approvals') && (
           <button
             type="button"
@@ -273,19 +356,20 @@ export function SessionSidebar({
           </button>
         )}
 
-      </div>
-      {onToggleJiuwenMate ? (
-        <JiuwenMateModeSwitch
-          active={false}
-          label={t('jiuwenmate.mode.enter')}
-          onToggle={onToggleJiuwenMate}
+        {systemVisibleNavItems.map(renderNavButton)}
+
+        <GenesisAccountDock />
+
+        {onToggleJiuwenMate ? (
+          <GenesisModeSwitcher mode="personal" onToggle={onToggleJiuwenMate} />
+        ) : null}
+
+        <EnterpriseContextSwitcher />
+        <WebUIHost slotId="application.sidebar.footer" sessionId=""
+          mountOptions={footerMountOptions}
+          className="icon-rail-user-slot" instanceClassName="flex justify-center"
         />
-      ) : null}
-      <EnterpriseContextSwitcher />
-      <WebUIHost slotId="application.sidebar.footer" sessionId=""
-        mountOptions={footerMountOptions}
-        className="icon-rail-user-slot" instanceClassName="flex justify-center"
-      />
+      </div>
     </aside>
   );
 }

@@ -1,4 +1,4 @@
-export type JiuwenMateExistingPage = 'agents' | 'memory' | 'personalContext' | 'skills' | 'connectorMarket' | 'settings';
+export type JiuwenMateExistingPage = 'agents' | 'library' | 'memory' | 'personalContext' | 'skills' | 'connectorMarket' | 'settings' | 'updatepanel';
 
 export type JiuwenMateView =
   | 'office-intro'

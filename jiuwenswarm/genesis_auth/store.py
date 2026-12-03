@@ -1,0 +1,247 @@
+"""Secure local persistence for Genesis AI OIDC session credentials."""
+
+from __future__ import annotations
+
+import json
+import logging
+import os
+import stat
+import tempfile
+import threading
+import time
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+from typing import Any
+
+from jiuwenswarm.genesis_auth.config import get_genesis_auth_dir
+
+logger = logging.getLogger(__name__)
+
+AuthSessionIdentity = tuple[str, str, str, str, str]
+
+
+def get_genesis_session_path() -> Path:
+    """Return path to machine-scoped Genesis AI session file (<root>/auth/genesis_session.json)."""
+    return get_genesis_auth_dir() / "genesis_session.json"
+
+
+@dataclass
+class GenesisUserProfile:
+    """Sanitized user identity safe to expose to the frontend UI."""
+
+    sub: str
+    display_name: str = ""
+    username: str = ""
+    email: str = ""
+    avatar_url: str = ""
+    tenant_id: str = ""
+    tenant_name: str = ""
+    roles: list[str] = field(default_factory=list)
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> GenesisUserProfile:
+        roles_raw = data.get("roles")
+        roles = [str(item) for item in roles_raw] if isinstance(roles_raw, list) else []
+        return cls(
+            sub=str(data.get("sub", "")),
+            display_name=str(data.get("display_name", "")),
+            username=str(data.get("username", "")),
+            email=str(data.get("email", "")),
+            avatar_url=str(data.get("avatar_url", "")),
+            tenant_id=str(data.get("tenant_id", "")),
+            tenant_name=str(data.get("tenant_name", "")),
+            roles=roles,
+        )
+
+
+@dataclass
+class GenesisSessionRecord:
+    """Persisted OIDC session record.
+
+    Tokens stay strictly on the backend and are never serialized into public responses.
+    """
+
+    issuer: str
+    client_id: str
+    access_token: str
+    refresh_token: str = ""
+    id_token: str = ""
+    token_type: str = "Bearer"
+    scope: str = ""
+    expires_at: float = 0.0
+    obtained_at: float = 0.0
+    auth_session_id: str = ""
+    user: GenesisUserProfile = field(default_factory=lambda: GenesisUserProfile(sub=""))
+    platform_connected: bool = False
+    platform_status_message: str = ""
+    model_gateway_ready: bool = False
+    login_generation: str = ""
+
+    @property
+    def auth_identity(self) -> AuthSessionIdentity:
+        """Identify the local login across token rotations."""
+        return self.issuer, self.client_id, self.user.sub, self.auth_session_id, self.login_generation
+
+    def proactive_refresh_skew_seconds(self) -> float:
+        """Compute proactive renewal lead time (up to 5 minutes for long-lived tokens)."""
+        if self.expires_at > 0 and self.obtained_at > 0 and self.expires_at > self.obtained_at:
+            lifetime = self.expires_at - self.obtained_at
+            return min(300.0, max(30.0, lifetime * 0.2))
+        return 45.0
+
+    def is_access_token_valid(self, skew_seconds: float | None = None) -> bool:
+        """Return True if access_token is present and outside the proactive refresh window."""
+        if not self.access_token:
+            return False
+        if self.expires_at <= 0:
+            return True
+        effective_skew = self.proactive_refresh_skew_seconds() if skew_seconds is None else skew_seconds
+        return time.time() < (self.expires_at - effective_skew)
+
+    def is_access_token_unexpired(self, grace_seconds: float = 5.0) -> bool:
+        """Return True if access_token has not actually expired yet (used for transient refresh fallback)."""
+        if not self.access_token:
+            return False
+        if self.expires_at <= 0:
+            return True
+        return time.time() < (self.expires_at - grace_seconds)
+
+    def to_public_summary(self) -> dict[str, Any]:
+        """Build a frontend-safe summary without leaking raw tokens."""
+        now = time.time()
+        expires_in = max(0, int(self.expires_at - now)) if self.expires_at > 0 else None
+        return {
+            "issuer": self.issuer,
+            "client_id": self.client_id,
+            "scope": self.scope,
+            "expires_at": self.expires_at,
+            "expires_in": expires_in,
+            "obtained_at": self.obtained_at,
+            "has_refresh_token": bool(self.refresh_token),
+            "user": self.user.to_dict(),
+            "platform_connected": self.platform_connected,
+            "platform_status_message": self.platform_status_message,
+            "model_gateway_ready": self.model_gateway_ready,
+        }
+
+    def to_storage_dict(self) -> dict[str, Any]:
+        """Serialize full record for local disk storage."""
+        return {
+            "version": 1,
+            "issuer": self.issuer,
+            "client_id": self.client_id,
+            "access_token": self.access_token,
+            "refresh_token": self.refresh_token,
+            "id_token": self.id_token,
+            "token_type": self.token_type,
+            "scope": self.scope,
+            "expires_at": self.expires_at,
+            "obtained_at": self.obtained_at,
+            "auth_session_id": self.auth_session_id,
+            "login_generation": self.login_generation,
+            "user": self.user.to_dict(),
+            "platform_connected": self.platform_connected,
+            "platform_status_message": self.platform_status_message,
+            "model_gateway_ready": self.model_gateway_ready,
+        }
+
+    @classmethod
+    def from_storage_dict(cls, data: dict[str, Any]) -> GenesisSessionRecord | None:
+        """Deserialize session record from disk."""
+        if not isinstance(data, dict):
+            return None
+        access_token = data.get("access_token")
+        issuer = data.get("issuer")
+        if not isinstance(access_token, str) or not access_token or not isinstance(issuer, str):
+            return None
+        user_raw = data.get("user")
+        user = (
+            GenesisUserProfile.from_dict(user_raw)
+            if isinstance(user_raw, dict)
+            else GenesisUserProfile(sub="")
+        )
+        return cls(
+            issuer=issuer,
+            client_id=str(data.get("client_id", "")),
+            access_token=access_token,
+            refresh_token=str(data.get("refresh_token", "")),
+            id_token=str(data.get("id_token", "")),
+            token_type=str(data.get("token_type", "Bearer")),
+            scope=str(data.get("scope", "")),
+            expires_at=float(data.get("expires_at", 0.0) or 0.0),
+            obtained_at=float(data.get("obtained_at", 0.0) or 0.0),
+            auth_session_id=str(data.get("auth_session_id", "")),
+            user=user,
+            platform_connected=bool(data.get("platform_connected", False)),
+            platform_status_message=str(data.get("platform_status_message", "")),
+            model_gateway_ready=bool(data.get("model_gateway_ready", False)),
+            login_generation=str(data.get("login_generation") or ""),
+        )
+
+
+def _restrict_permissions(path: Path) -> None:
+    """Apply owner-only file mode on POSIX systems."""
+    if os.name == "nt":
+        return
+    try:
+        os.chmod(path, stat.S_IRUSR | stat.S_IWUSR)
+    except OSError:
+        pass
+
+
+class GenesisSessionStore:
+    """Thread-safe atomic storage for Genesis AI OIDC sessions."""
+
+    def __init__(self, path: Path | None = None) -> None:
+        self._path_override = path
+        self._lock = threading.RLock()
+
+    @property
+    def path(self) -> Path:
+        return self._path_override if self._path_override is not None else get_genesis_session_path()
+
+    def load(self) -> GenesisSessionRecord | None:
+        """Load the persisted session if present and well-formed."""
+        with self._lock:
+            target = self.path
+            if not target.exists():
+                return None
+            try:
+                raw = json.loads(target.read_text(encoding="utf-8"))
+            except Exception as exc:
+                logger.warning("Failed to read genesis_session.json: %s", exc)
+                return None
+            return GenesisSessionRecord.from_storage_dict(raw)
+
+    def save(self, record: GenesisSessionRecord) -> None:
+        """Atomically persist a session record with restricted permissions."""
+        with self._lock:
+            target = self.path
+            target.parent.mkdir(parents=True, exist_ok=True)
+            payload = json.dumps(record.to_storage_dict(), ensure_ascii=False, indent=2)
+            fd, tmp_name = tempfile.mkstemp(
+                prefix="genesis_session_",
+                suffix=".tmp",
+                dir=str(target.parent),
+            )
+            tmp_path = Path(tmp_name)
+            try:
+                with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                    handle.write(payload)
+                _restrict_permissions(tmp_path)
+                os.replace(tmp_name, target)
+                _restrict_permissions(target)
+            except Exception:
+                try:
+                    os.unlink(tmp_name)
+                except OSError:
+                    pass
+                raise
+
+    def clear(self) -> None:
+        """Remove any stored session record."""
+        with self._lock:
+            self.path.unlink(missing_ok=True)

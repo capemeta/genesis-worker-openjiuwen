@@ -31,5 +31,17 @@ export const generalModule: SettingsModuleDefinition = {
       ],
     },
     { id: 'display', titleKey: 'settingsPanel.general.display', items: [] },
+    {
+      id: 'developer',
+      titleKey: 'settingsPanel.general.developer',
+      items: [
+        {
+          id: 'developer-mode-enabled',
+          component: 'switch',
+          key: 'developer_mode_enabled',
+          source: 'local',
+        },
+      ],
+    },
   ],
 };

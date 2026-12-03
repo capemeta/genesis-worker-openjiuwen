@@ -1,0 +1,164 @@
+/* ===========================
+   Genesis Office — Clean Capsule Bar + Ready-to-Send Examples
+   Fits comfortably in a single viewport alongside the mascot & composer.
+   Strictly uses semantic theme tokens (--color-*, --effect-*).
+   =========================== */
+
+.office-launchpad {
+  width: min(100%, 768px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+/* Row of 6 crisp scenario capsules */
+.office-capsules {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.office-capsule {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 13px;
+  border: 1px solid var(--color-border-default);
+  border-radius: 999px;
+  background: var(--color-surface-card);
+  color: var(--color-text-primary);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.office-capsule:hover {
+  border-color: var(--color-border-hover);
+  background: var(--color-surface-hover);
+}
+
+.office-capsule.is-active {
+  border-color: var(--color-border-accent);
+  background: var(--color-action-primary-subtle);
+  color: var(--color-action-primary);
+  font-weight: 600;
+}
+
+.office-capsule:focus-visible {
+  outline: none;
+  box-shadow: var(--effect-focus-ring);
+}
+
+.office-capsule__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.office-capsule__icon--glyph {
+  color: var(--color-text-secondary);
+}
+
+.office-capsule.is-active .office-capsule__icon--glyph {
+  color: var(--color-action-primary);
+}
+
+/* Single-column ready-to-send example pills */
+.office-examples {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 7px;
+  width: 100%;
+}
+
+.office-example-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 100%;
+  min-height: 34px;
+  padding: 6px 13px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: var(--color-surface-card);
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  line-height: 1.4;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.office-example-row:hover:not(:disabled) {
+  border-color: var(--color-border-default);
+  background: var(--color-surface-hover);
+  color: var(--color-text-strong);
+}
+
+.office-example-row:focus-visible {
+  outline: none;
+  box-shadow: var(--effect-focus-ring);
+}
+
+.office-example-row:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.office-example-row--action {
+  color: var(--color-text-primary);
+}
+
+.office-example-row__lead-icon {
+  flex-shrink: 0;
+  color: var(--color-action-primary);
+}
+
+.office-example-row__text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.office-example-row__arrow {
+  flex-shrink: 0;
+  color: var(--color-text-meta);
+  transition: transform 140ms ease, color 140ms ease;
+}
+
+.office-example-row:hover .office-example-row__arrow {
+  color: var(--color-text-strong);
+  transform: translate(1px, -1px);
+}
+
+@media (max-width: 680px) {
+  .office-capsules {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+  }
+
+  .office-capsules::-webkit-scrollbar {
+    display: none;
+  }
+
+  .office-example-row {
+    width: 100%;
+    border-radius: 10px;
+  }
+
+  .office-example-row__text {
+    white-space: normal;
+  }
+}

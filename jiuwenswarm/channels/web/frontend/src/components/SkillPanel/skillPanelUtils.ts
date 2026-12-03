@@ -127,6 +127,8 @@ export function getSourceLabel(
   if (source === 'skillnet') return t('skills.source.skillnet');
   if (source === 'teamskillshub') return t('skills.source.teamskillshub');
   if (source === 'swarmskillhub') return t('skills.source.swarmskillhub');
+  if (source === 'curated_local') return t('skills.source.curatedLocal');
+  if (source === 'genesis-platform') return '启元AI 组织';
   if (sourceType === 'user') {
     if (source === 'local') return t('skills.source.local');
     if (source === 'project') return t('skills.source.project');
@@ -215,10 +217,16 @@ export function canUploadLocalSkill(
  * - 与编辑/卸载一致：预置和内置不提供发布。
  * - 企业版：通过「上传 Skill」安装的技能不展示发布入口。
  */
+/** Genesis Platform 组织只读托管技能。 */
+export function isGenesisPlatformSkill(skill: Pick<SkillItem, 'source'>): boolean {
+  return String(skill.source || '').trim().toLowerCase() === 'genesis-platform';
+}
+
 export function shouldShowSkillPublish(
   skill: Pick<SkillItem, 'source_type' | 'source' | 'origin'>,
   enterpriseEdition: boolean,
 ): boolean {
+  if (isGenesisPlatformSkill(skill)) return false;
   if (enterpriseEdition && isUploadedSkill(skill)) return false;
   return !isAdminManagedSkill(skill, enterpriseEdition);
 }

@@ -7,6 +7,8 @@ import { ImAuthorizeDialog } from './components/ImAuthorizeDialog';
 import { WelinkOauthDialog } from './components/WelinkOauthDialog';
 import { JiuwenMateConfirmDialog, JiuwenMateDialog } from './components/JiuwenMateDialog';
 import { JiuwenMateRail, type JiuwenMateRailView } from './components/JiuwenMateRail';
+import { CapabilityHubBar, isTeamCapabilityNavKey } from '../../genesis/CapabilityHubBar';
+import { registerJiuwenMateDispatchHandler } from '../../genesis/library/libraryChatBridge';
 import { MAX_STARTER_PROMPTS } from './components/StarterPromptsEditor';
 import {
   cancelColleagueCreation,
@@ -592,6 +594,12 @@ export function JiuwenMateApp({
     showFeature('messages', (current) => openColleagueWorkspace(current, colleagueId));
   };
 
+  useEffect(() => {
+    return registerJiuwenMateDispatchHandler(({ colleagueId }) => {
+      openWorkspace(colleagueId);
+    });
+  });
+
   const openProfile = (colleagueId: string, section: JiuwenMateProfileSection = 'overview') => {
     setProfileIntent((current) => ({ nonce: current.nonce + 1, section }));
     showFeature('office', (current) => openColleagueProfile(current, colleagueId));
@@ -1101,9 +1109,28 @@ export function JiuwenMateApp({
         aria-label={t('jiuwenmate.title')}
       >
         {existingPage ? (
-          <div className="jiuwenmate-reused-page" data-testid="jiuwenmate-reused-page" data-variant={existingPage}>
-            {renderExistingPage(existingPage, requestedSettingsNavigation)}
-          </div>
+          <>
+            {isTeamCapabilityNavKey(existingPage) && (
+              <CapabilityHubBar
+                variant="team"
+                activeNav={existingPage}
+                hiddenNavItems={hiddenExistingPages}
+                onNavigate={(nav) => {
+                  if (!isTeamCapabilityNavKey(nav)) return;
+                  const labelKey =
+                    nav === 'agents'
+                      ? 'jiuwenmate.nav.plaza'
+                      : nav === 'skills'
+                        ? 'jiuwenmate.nav.skills'
+                        : 'jiuwenmate.nav.extensions';
+                  handleOpenExistingPage(nav, labelKey);
+                }}
+              />
+            )}
+            <div className="jiuwenmate-reused-page" data-testid="jiuwenmate-reused-page" data-variant={existingPage}>
+              {renderExistingPage(existingPage, requestedSettingsNavigation)}
+            </div>
+          </>
         ) : (
           renderFeature()
         )}

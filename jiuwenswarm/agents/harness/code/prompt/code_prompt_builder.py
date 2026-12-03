@@ -15,6 +15,8 @@ from enum import IntEnum
 
 from openjiuwen.harness.prompts import PromptSection, SystemPromptBuilder
 
+from jiuwenswarm.common.brand import get_brand_family, get_product_name
+
 
 # ─── Priority ────────────────────────────────────
 
@@ -34,9 +36,11 @@ class CodePromptPriority(IntEnum):
 
 
 def _code_intro_prompt() -> PromptSection:
+    product_en = get_product_name("en")
+    family_en = get_brand_family("en")
     content = (
-        "You are JiuwenSwarm, an interactive agent that helps users with "
-        "software engineering tasks.\n"
+        f"You are {product_en} (Code Mode), an interactive software engineering agent "
+        f"by {family_en} that helps users build, debug, and ship code.\n"
         "\n"
         "IMPORTANT: Assist with authorized security testing, defensive security, "
         "CTF challenges, and educational contexts. "
@@ -237,7 +241,7 @@ def _code_doing_tasks_prompt() -> PromptSection:
         "say so explicitly rather than claiming success.\n"
         "- If the user asks for help or wants to give feedback "
         "inform them of the following:\n"
-        "  - /help: Get help with using JiuwenSwarm\n"
+        f"  - /help: Get help with using {get_product_name('en')}\n"
         "  - To give feedback, users should report the issue "
         "at the project's issue tracker."
     )

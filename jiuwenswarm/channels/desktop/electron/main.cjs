@@ -1084,7 +1084,21 @@ function requestShutdown(exitCode = 0) {
 }
 
 function resolveLogoSvg() {
+  const genesisPngCandidates = [
+    path.join(__dirname, '..', '..', 'web', 'frontend', 'dist', 'genesis', 'logo@128x128.png'),
+    path.join(__dirname, '..', '..', 'web', 'frontend', 'public', 'genesis', 'logo@128x128.png'),
+  ];
+  for (const candidate of genesisPngCandidates) {
+    try {
+      if (fsSync.existsSync(candidate)) {
+        const b64 = fsSync.readFileSync(candidate).toString('base64');
+        return `<img src="data:image/png;base64,${b64}" alt="启元AI" />`;
+      }
+    } catch { /* try next */ }
+  }
   const logoCandidates = [
+    path.join(__dirname, '..', '..', 'web', 'frontend', 'dist', 'genesis', 'favicon.svg'),
+    path.join(__dirname, '..', '..', 'web', 'frontend', 'public', 'genesis', 'favicon.svg'),
     path.join(__dirname, 'logo.svg'),
     path.join(__dirname, 'dist', 'logo.svg'),
     path.join(__dirname, '..', '..', 'web', 'frontend', 'public', 'logo.svg'),
@@ -1224,49 +1238,53 @@ async function handleMainWindowCloseRequest() {
 function loadingHtml() {
   const logoSvg = resolveLogoSvg();
   const loadingHtml = `<!DOCTYPE html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
-html,body{width:100%;height:100%;overflow:hidden;background:#0f172a;
-font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+html,body{width:100%;height:100%;overflow:hidden;
+background:radial-gradient(circle at 50% 34%,#16254a 0%,#0b1222 72%);
+font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','Segoe UI',Roboto,sans-serif;
 color:#e2e8f0;display:flex;align-items:center;justify-content:center}
-.root{display:flex;flex-direction:column;align-items:center;gap:32px;padding:40px}
-.logo{width:64px;height:64px;border-radius:16px;
-background:linear-gradient(135deg,#3b82f6,#8b5cf6);
+.root{display:flex;flex-direction:column;align-items:center;gap:26px;padding:40px}
+.logo{width:72px;height:72px;border-radius:18px;
+background:rgba(37,99,235,.14);border:1px solid rgba(96,165,250,.28);
 display:flex;align-items:center;justify-content:center;
-box-shadow:0 8px 24px rgba(59,130,246,.25)}
-.logo svg{width:64px;height:64px;border-radius:16px}
-.app-name{font-size:22px;font-weight:700;letter-spacing:-.3px;color:#f1f5f9}
+box-shadow:0 12px 32px rgba(37,99,235,.32)}
+.logo svg,.logo img{width:64px;height:64px;border-radius:14px;object-fit:contain}
+.brand-row{display:flex;align-items:center;gap:10px}
+.app-name{font-size:24px;font-weight:700;letter-spacing:-.2px;color:#f8fafc}
+.brand-badge{font-size:11px;font-weight:600;letter-spacing:.08em;padding:3px 9px;border-radius:9999px;
+background:rgba(59,130,246,.22);color:#93c5fd;border:1px solid rgba(96,165,250,.35)}
 .spinner{width:32px;height:32px;border:3px solid rgba(148,163,184,.2);
-border-top-color:#60a5fa;border-radius:50%;animation:spin 1.5s linear infinite}
+border-top-color:#3b82f6;border-radius:50%;animation:spin 1.2s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
-.tip-area{margin-top:8px;text-align:center;min-height:60px;
+.tip-area{margin-top:6px;text-align:center;min-height:60px;
 display:flex;flex-direction:column;align-items:center;gap:8px}
-.tip-label{font-size:11px;text-transform:uppercase;letter-spacing:1.5px;color:#475569}
-.tip-text{font-size:13px;color:#94a3b8;max-width:320px;line-height:1.5;
+.tip-label{font-size:12px;letter-spacing:1.2px;color:#64748b}
+.tip-text{font-size:13px;color:#cbd5e1;max-width:340px;line-height:1.6;
 transition:opacity .4s ease,transform .4s ease}
 .tip-text.fade-out{opacity:0;transform:translateY(-8px)}
 .tip-text.fade-in{opacity:1;transform:translateY(0)}
-.dots{display:flex;gap:4px;justify-content:center}
-.dot{width:4px;height:4px;border-radius:50%;background:#475569}
-.dot.active{background:#60a5fa;animation:pulse 1.2s ease infinite}
-@keyframes pulse{0%,100%{opacity:.4}50%{opacity:1}}
+.dots{display:flex;gap:5px;justify-content:center}
+.dot{width:5px;height:5px;border-radius:50%;background:#334155}
+.dot.active{background:#3b82f6;animation:pulse 1.2s ease infinite}
+@keyframes pulse{0%,100%{opacity:.45}50%{opacity:1}}
 </style>
 </head>
 <body>
 <div class="root">
 <div class="logo">${logoSvg}</div>
-<div class="app-name">WorkSwarm</div>
+<div class="brand-row"><div class="app-name">启元AI</div><span class="brand-badge">WORKER</span></div>
 <div class="spinner"></div>
 <div class="tip-area">
-    <div class="tip-label">专业智能AI Agent助理</div>
+    <div class="tip-label">启元智能 AI Agent 协同工作台</div>
     <div class="tip-text" id="tip"></div>
 </div>
 <div class="dots" id="dots"></div>
-<div class="tip-label" style="margin-top:16px">服务启动加载中</div>
+<div class="tip-label" style="margin-top:12px">服务启动加载中</div>
 </div>
 <script>
 const tips=[
@@ -2906,6 +2924,42 @@ function registerIpcHandlers() {
       : Array.isArray(paths) ? paths.filter(item => typeof item === 'string' && item.trim())
         : [];
     return describeLocalPaths(list);
+  });
+  const FORBIDDEN_LOCAL_OPEN_EXTENSIONS = new Set([
+    '.exe', '.msi', '.bat', '.cmd', '.ps1', '.vbs', '.vbe', '.wsf', '.wsh',
+    '.hta', '.scr', '.com', '.pif', '.lnk', '.reg', '.app', '.command', '.sh',
+    '.dmg', '.pkg', '.jar',
+  ]);
+  registerHandler('desktop:open-local-file', async rawPath => {
+    if (typeof rawPath !== 'string' || !rawPath.trim()) {
+      return { ok: false, error: 'missing_path' };
+    }
+    const target = path.resolve(expandHomePath(rawPath) || rawPath.trim());
+    if (FORBIDDEN_LOCAL_OPEN_EXTENSIONS.has(path.extname(target).toLowerCase())) {
+      return { ok: false, error: 'executable_blocked' };
+    }
+    try {
+      const stat = await fs.stat(target);
+      if (!stat.isFile()) return { ok: false, error: 'not_found' };
+    } catch {
+      return { ok: false, error: 'not_found' };
+    }
+    const errorMessage = await shell.openPath(target);
+    if (errorMessage) return { ok: false, error: errorMessage };
+    return { ok: true, path: target };
+  });
+  registerHandler('desktop:show-item-in-folder', async rawPath => {
+    if (typeof rawPath !== 'string' || !rawPath.trim()) {
+      return { ok: false, error: 'missing_path' };
+    }
+    const target = path.resolve(expandHomePath(rawPath) || rawPath.trim());
+    try {
+      await fs.stat(target);
+    } catch {
+      return { ok: false, error: 'not_found' };
+    }
+    shell.showItemInFolder(target);
+    return { ok: true, path: target };
   });
   // 切换账号需要清掉华为账号在应用内浏览器里的登录态
   registerHandler('auth:clear-huawei-sign-in', async () => {

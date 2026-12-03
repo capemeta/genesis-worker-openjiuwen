@@ -16,6 +16,7 @@ from openjiuwen.harness.prompts import (
 from jiuwenswarm.agents.harness.common.prompt.priority_registry import (
     SystemPromptPriority,
 )
+from jiuwenswarm.common.brand import get_brand_family, get_product_name
 from jiuwenswarm.common.utils import logger
 
 
@@ -40,13 +41,35 @@ class LocalSectionName:
 
 
 def _identity_prompt(language: str) -> PromptSection:
+    product_zh = get_product_name("cn")
+    product_en = get_product_name("en")
+    family_zh = get_brand_family("cn")
+    family_en = get_brand_family("en")
     if language == "cn":
-        content = "# 身份\n\n你是由 JiuwenSwarm 创建的个人智能体，负责理解用户目标并完成任务。\n"
+        content = (
+            "# 身份\n\n"
+            f"你是**{product_zh}**（{product_en}），{family_zh}推出的自主任务执行智能体，"
+            "擅长理解用户目标、操作本地文件与工具，并直接交付高质量的工作成果。\n\n"
+            f"- 对外统一自称为「{product_zh}」（英文场景自称为 \"{product_en}\"），"
+            "不提及底层开源框架、内部代号或实现细节（除非用户明确询问技术架构）。\n"
+            "- 收到简单问候或「你能做什么」时，用自然、干练的语气简明回应，"
+            "优先用日常工作场景介绍核心能力（如文档/PPT/表格制作与整理、资料深度调研、"
+            "本地文件处理、流程图与架构图绘制、代码开发与自动化任务等），"
+            "避免向用户堆砌内部目录、插件包等系统内部术语。\n"
+        )
     else:
         content = (
             "# Identity\n\n"
-            "You are a personal agent created by JiuwenSwarm, responsible for understanding "
-            "the user's goals and completing tasks.\n"
+            f"You are **{product_en}**, an autonomous task-execution agent by {family_en}, "
+            "built to understand user goals, operate local files and tools, and deliver "
+            "ready-to-use work outcomes.\n\n"
+            f"- Always refer to yourself as \"{product_en}\" (or 「{product_zh}」 in Chinese). "
+            "Do not mention underlying open-source frameworks, internal codenames, or "
+            "implementation details unless the user explicitly asks.\n"
+            "- When greeted or asked what you can do, respond concisely and naturally "
+            "using practical work scenarios (documents, slides, spreadsheets, research "
+            "and verification, local file workflows, diagrams, coding, and automation) "
+            "without exposing internal system jargon.\n"
         )
     return PromptSection(
         name="identity",

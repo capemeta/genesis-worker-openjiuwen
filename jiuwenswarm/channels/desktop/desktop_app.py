@@ -1028,6 +1028,14 @@ class _WindowApi:
         """打开系统目录选择器，返回用户选择的项目目录绝对路径。"""
         return self._runtime.select_project_directory()
 
+    def open_local_file(self, file_path: str) -> dict[str, Any]:
+        """使用系统默认应用打开本地文件（拒绝可执行文件）。"""
+        return self._runtime.open_local_file(file_path)
+
+    def show_item_in_folder(self, file_path: str) -> dict[str, Any]:
+        """在系统文件管理器中定位并高亮显示本地文件。"""
+        return self._runtime.show_item_in_folder(file_path)
+
     def select_local_files(
         self,
         allow_multiple: bool = True,
@@ -2310,6 +2318,55 @@ class DesktopRuntime:
             return str(Path(selected_path).expanduser().resolve())
         except Exception:  # noqa: BLE001
             return str(Path(selected_path).expanduser())
+
+    @staticmethod
+    def open_local_file(file_path: str) -> dict[str, Any]:
+        from jiuwenswarm.genesis_library.storage import _FORBIDDEN_LOCAL_OPEN_SUFFIXES
+
+        if not isinstance(file_path, str) or not file_path.strip():
+            return {"ok": False, "error": "missing_path"}
+        target = Path(file_path.strip()).expanduser().resolve()
+        if not target.is_file():
+            return {"ok": False, "error": "not_found"}
+        if target.suffix.lower() in _FORBIDDEN_LOCAL_OPEN_SUFFIXES:
+            return {"ok": False, "error": "executable_blocked"}
+        try:
+            if sys.platform == "win32":
+                os.startfile(str(target))  # type: ignore[attr-defined]
+            elif sys.platform == "darwin":
+                subprocess.Popen(["open", str(target)])
+            else:
+                subprocess.Popen(["xdg-open", str(target)])
+            return {"ok": True, "path": str(target)}
+        except Exception as exc:  # noqa: BLE001
+            logger.error("[desktop] open_local_file failed: %s", exc)
+            return {"ok": False, "error": str(exc)}
+
+    @staticmethod
+    def show_item_in_folder(file_path: str) -> dict[str, Any]:
+        if not isinstance(file_path, str) or not file_path.strip():
+            return {"ok": False, "error": "missing_path"}
+        target = Path(file_path.strip()).expanduser().resolve()
+        if not target.exists():
+            return {"ok": False, "error": "not_found"}
+        try:
+            if sys.platform == "win32":
+                if target.is_dir():
+                    subprocess.Popen(["explorer", str(target)])
+                else:
+                    subprocess.Popen(["explorer", f"/select,{target}"])
+            elif sys.platform == "darwin":
+                if target.is_dir():
+                    subprocess.Popen(["open", str(target)])
+                else:
+                    subprocess.Popen(["open", "-R", str(target)])
+            else:
+                folder = target if target.is_dir() else target.parent
+                subprocess.Popen(["xdg-open", str(folder)])
+            return {"ok": True, "path": str(target)}
+        except Exception as exc:  # noqa: BLE001
+            logger.error("[desktop] show_item_in_folder failed: %s", exc)
+            return {"ok": False, "error": str(exc)}
 
     @staticmethod
     def _resolve_blob_export(
@@ -3683,14 +3740,29 @@ nohup {q_executable} >/dev/null 2>&1 &
     def _build_loading_html() -> str:
         logo_svg = ""
         pkg_dir = Path(__file__).resolve().parent
-        logo_path = pkg_dir.parent / "web" / "frontend" / "dist" / "logo.svg"
-        if not logo_path.is_file():
-            logo_path = pkg_dir.parent / "web" / "frontend" / "public" / "logo.svg"
-        if logo_path.is_file():
+        genesis_png = pkg_dir.parent / "web" / "frontend" / "dist" / "genesis" / "logo@128x128.png"
+        if not genesis_png.is_file():
+            genesis_png = pkg_dir.parent / "web" / "frontend" / "public" / "genesis" / "logo@128x128.png"
+        if genesis_png.is_file():
             try:
-                logo_svg = logo_path.read_text(encoding="utf-8")
+                import base64
+                logo_b64 = base64.b64encode(genesis_png.read_bytes()).decode("ascii")
+                logo_svg = f'<img src="data:image/png;base64,{logo_b64}" alt="启元AI" />'
             except Exception:  # noqa: BLE001
                 pass
+        if not logo_svg:
+            logo_path = pkg_dir.parent / "web" / "frontend" / "dist" / "genesis" / "favicon.svg"
+            if not logo_path.is_file():
+                logo_path = pkg_dir.parent / "web" / "frontend" / "public" / "genesis" / "favicon.svg"
+            if not logo_path.is_file():
+                logo_path = pkg_dir.parent / "web" / "frontend" / "dist" / "logo.svg"
+            if not logo_path.is_file():
+                logo_path = pkg_dir.parent / "web" / "frontend" / "public" / "logo.svg"
+            if logo_path.is_file():
+                try:
+                    logo_svg = logo_path.read_text(encoding="utf-8")
+                except Exception:  # noqa: BLE001
+                    pass
 
         return r"""<!DOCTYPE html>
 <html lang="zh-CN">
@@ -3699,42 +3771,46 @@ nohup {q_executable} >/dev/null 2>&1 &
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
-html,body{width:100%;height:100%;overflow:hidden;background:#0f172a;
-font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+html,body{width:100%;height:100%;overflow:hidden;
+background:radial-gradient(circle at 50% 34%,#16254a 0%,#0b1222 72%);
+font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','Segoe UI',Roboto,sans-serif;
 color:#e2e8f0;display:flex;align-items:center;justify-content:center}
 .root{width:min(680px,calc(100% - 48px));padding:40px}
-.panel{display:flex;flex-direction:column;align-items:center;gap:32px;text-align:center}
+.panel{display:flex;flex-direction:column;align-items:center;gap:26px;text-align:center}
 .hidden{display:none}
 
 /* Logo */
-.logo{width:64px;height:64px;border-radius:16px;
-background:linear-gradient(135deg,#3b82f6,#8b5cf6);
+.logo{width:72px;height:72px;border-radius:18px;
+background:rgba(37,99,235,.14);border:1px solid rgba(96,165,250,.28);
 display:flex;align-items:center;justify-content:center;
-box-shadow:0 8px 24px rgba(59,130,246,.25)}
-.logo svg{width:64px;height:64px;border-radius:16px}
+box-shadow:0 12px 32px rgba(37,99,235,.32)}
+.logo svg,.logo img{width:64px;height:64px;border-radius:14px;object-fit:contain}
 
 /* App name */
-.app-name{font-size:22px;font-weight:700;letter-spacing:-.3px;color:#f1f5f9}
+.brand-row{display:flex;align-items:center;gap:10px}
+.app-name{font-size:24px;font-weight:700;letter-spacing:-.2px;color:#f8fafc}
+.brand-badge{font-size:11px;font-weight:600;letter-spacing:.08em;padding:3px 9px;border-radius:9999px;
+background:rgba(59,130,246,.22);color:#93c5fd;border:1px solid rgba(96,165,250,.35)}
 
 /* Spinner */
 .spinner{width:32px;height:32px;border:3px solid rgba(148,163,184,.2);
-border-top-color:#60a5fa;border-radius:50%;animation:spin 1.5s linear infinite}
+border-top-color:#3b82f6;border-radius:50%;animation:spin 1.2s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 
 /* Tip area */
-.tip-area{margin-top:8px;text-align:center;min-height:60px;
+.tip-area{margin-top:6px;text-align:center;min-height:60px;
 display:flex;flex-direction:column;align-items:center;gap:8px}
-.tip-label{font-size:11px;text-transform:uppercase;letter-spacing:1.5px;color:#475569}
-.tip-text{font-size:13px;color:#94a3b8;max-width:320px;line-height:1.5;
+.tip-label{font-size:12px;letter-spacing:1.2px;color:#64748b}
+.tip-text{font-size:13px;color:#cbd5e1;max-width:340px;line-height:1.6;
 transition:opacity .4s ease,transform .4s ease}
 .tip-text.fade-out{opacity:0;transform:translateY(-8px)}
 .tip-text.fade-in{opacity:1;transform:translateY(0)}
 
 /* Dots */
-.dots{display:flex;gap:4px;justify-content:center}
-.dot{width:4px;height:4px;border-radius:50%;background:#475569}
-.dot.active{background:#60a5fa;animation:pulse 1.2s ease infinite}
-@keyframes pulse{0%,100%{opacity:.4}50%{opacity:1}}
+.dots{display:flex;gap:5px;justify-content:center}
+.dot{width:5px;height:5px;border-radius:50%;background:#334155}
+.dot.active{background:#3b82f6;animation:pulse 1.2s ease infinite}
+@keyframes pulse{0%,100%{opacity:.45}50%{opacity:1}}
 
 /* Startup failure */
 .error-icon{width:52px;height:52px;border-radius:50%;display:flex;align-items:center;
@@ -3754,14 +3830,14 @@ font-size:14px;cursor:pointer}
 <div class="root">
 <div class="panel" id="loading-panel">
 <div class="logo">__LOGO_SVG__</div>
-<div class="app-name">__APP_DISPLAY_NAME__</div>
+<div class="brand-row"><div class="app-name">启元AI</div><span class="brand-badge">WORKER</span></div>
 <div class="spinner"></div>
 <div class="tip-area">
-    <div class="tip-label">专属智能AI Agent助理</div>
+    <div class="tip-label">启元智能 AI Agent 协同工作台</div>
     <div class="tip-text" id="tip"></div>
 </div>
 <div class="dots" id="dots"></div>
-<div class="tip-label" id="startup-label" style="margin-top:16px">服务启动加载中</div>
+<div class="tip-label" id="startup-label" style="margin-top:12px">服务启动加载中</div>
 </div>
 <div class="panel hidden" id="error-panel">
     <div class="error-icon">!</div>

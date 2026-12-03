@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "items": [
+    {
+      "id": "official-doc-writer",
+      "path": "skills/official-doc-writer",
+      "display_name": "公文写作",
+      "display_name_en": "Official Doc Writer",
+      "category": "office-productivity",
+      "categories": [
+        "office-productivity",
+        "content-creation"
+      ],
+      "tags": [
+        "公文写作",
+        "国标排版",
+        "红头文件",
+        "Word"
+      ],
+      "version": "1.0.0",
+      "author": "启元精选",
+      "description": "面向党政机关与企事业单位的公文写作及 GB/T 9704 国标排版助手。内置 34 份文种格式标准（15 种法定公文及方案、总结、讲话稿、调研报告等）、写作六步法、事实克制红线、去 AI 味质检、国标 Word 自动排版与纯代码红头版记生成。",
+      "description_en": "Chinese official document writing and GB/T 9704 Word/red-head formatting skill with 34 document standards, six-step writing method, fact discipline, prose linting, and pure-code red-head generation."
+    }
+  ]
+}

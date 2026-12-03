@@ -51,7 +51,10 @@
 | [project-maintainer](capabilities/project-maintainer/SKILL.md) | 项目知识、结构与维护资料 |
 | [doc-update](capabilities/doc-update/SKILL.md) | 项目文档更新与同步 |
 | [gitcode-api](capabilities/gitcode-api/SKILL.md) | GitCode 仓库、Issue、PR 接口操作 |
-| [advanced-daily-report](capabilities/advanced-daily-report/SKILL.md) | 工作日报与工作记录整理 |
+| [advanced-daily-report](capabilities/advanced-daily-report/SKILL.md) | 研发日报与自动工作记录采集 |
+| [weekly-report](capabilities/weekly-report/SKILL.md) | 通用工作周报、月报与阶段汇报提炼 |
+| [meeting-minutes](capabilities/meeting-minutes/SKILL.md) | 会议逐字稿、纪要、决议与责任人行动项整理 |
+| [batch-file-organizer](capabilities/batch-file-organizer/SKILL.md) | 批量文件分类、重命名、查重与台账汇总 |
 
 ## 检索与知识
 

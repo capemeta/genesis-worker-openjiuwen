@@ -51,6 +51,9 @@ import { activeMoaPhase, MoaProgress } from './MoaProgress';
 import { InputArea, type InputAreaHandle } from './InputArea';
 import { WebUIHost, type WebUIStyleOverrides } from '../../features/webui';
 import { WelcomeHeading, WelcomeMascot } from './WelcomeBrand';
+import { OfficeLaunchpad } from '../../genesis/office/OfficeLaunchpad';
+import { registerOfficeSendHandler } from '../../genesis/office/officeChatBridge';
+import type { OfficeSceneId } from '../../genesis/office/officeScenes';
 import ChatOverviewIcon from '../../assets/chat-overview.svg?react';
 import PanelCollapseIcon from '../../assets/panel-collapse.svg?react';
 import lineUpIcon from '../../assets/lineUp.svg';
@@ -1279,6 +1282,11 @@ export const ChatPanel = React.memo(function ChatPanel({
     npcSession || conversationCreated || isHistoryRestoring || historyPager || hasTimelineContent || hasPendingQuestion,
   );
   const isGroupCreateWelcome = welcomeVariant === 'group-create';
+  const showOfficeLaunchpad = !isGroupCreateWelcome && workMode !== 'design';
+  const [selectedOfficeSceneId, setSelectedOfficeSceneId] = useState<OfficeSceneId | null>(null);
+  useEffect(() => {
+    setSelectedOfficeSceneId(null);
+  }, [activeSessionId]);
   const historyLoadedBatchSeq = historyPager?.loadedBatchSeq ?? 0;
   const historyPublishedBatchSeq = historyPager?.publishedBatchSeq ?? 0;
   const historyHasMore = historyPager?.hasMore ?? false;
@@ -2076,6 +2084,14 @@ export const ChatPanel = React.memo(function ChatPanel({
 
   const handleEmptyComposerTab = useCallback(() => acceptNextInputSuggestion('tab'), [acceptNextInputSuggestion]);
 
+  useEffect(() => {
+    return registerOfficeSendHandler(({ text }) => {
+      const cleaned = text.trim();
+      if (!cleaned) return;
+      void handleSendMessage(cleaned);
+    });
+  }, [handleSendMessage]);
+
   // 当发送消息时强制滚动到底部
   useEffect(() => {
     if (isSending) {
@@ -2618,10 +2634,17 @@ export const ChatPanel = React.memo(function ChatPanel({
                   onResumeGoal={onResumeGoal}
                   onRefreshGoal={onRefreshGoal}
                   onClearGoal={onClearGoal}
+                  activeOfficeSceneId={showOfficeLaunchpad ? selectedOfficeSceneId : null}
                 />
                 <WebUIHost slotId="conversation.input.below" className="mt-1 px-1 min-h-10 max-h-none" />
               </div>
-              {topicStartersEnabled && <div className="chat-suggestions" data-testid="chat-panel-welcome-suggestions">
+              {showOfficeLaunchpad && (
+                <OfficeLaunchpad
+                  selectedSceneId={selectedOfficeSceneId}
+                  onSelectScene={setSelectedOfficeSceneId}
+                />
+              )}
+              {topicStartersEnabled && !showOfficeLaunchpad && <div className="chat-suggestions" data-testid="chat-panel-welcome-suggestions">
                 {recommendationState !== 'disabled' && topicStarterShowsStatus(recommendationState, Boolean(visibleTopicSlate)) ? (
                   <div
                     className="chat-suggestions__title"

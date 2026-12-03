@@ -32,6 +32,14 @@ import { ChatPanel } from './components/ChatPanel';
 import { usePromptSuggestionBox } from './hooks/usePromptSuggestionBox';
 import { DesktopTextEditContextMenu } from './components/DesktopTextEditContextMenu';
 import { SessionSidebar } from './components/SessionSidebar';
+import { CapabilityHubBar, isCapabilityNavKey } from './genesis/CapabilityHubBar';
+import { useDeveloperModeEnabled } from './genesis/developerMode';
+import { LibraryPage } from './genesis/library/LibraryPage';
+import {
+  enqueueComposerInjection,
+  registerLibraryNavigationHandler,
+  registerLibrarySessionJumpHandler,
+} from './genesis/library/libraryChatBridge';
 import { JiuwenMateApp } from './features/jiuwenmate/JiuwenMateApp';
 import { reenterJiuwenMate } from './features/jiuwenmate/publicNav';
 import type { JiuwenMateExistingPage } from './features/jiuwenmate/types';
@@ -85,6 +93,8 @@ import {
 } from './features/settings/settingsNavigation';
 import { ConnectorMarketPanel } from './components/ConnectorMarket';
 import { LoginDialog } from './components/LoginDialog';
+import { GenesisLoginDialog } from './genesis/auth/GenesisLoginDialog';
+import { GENESIS_MODELS_SYNCED_EVENT } from './genesis/models/useGenesisModelsStore';
 import { DesignerPage } from './features/designer/components/DesignerPage';
 import { createDesignerConversation, submitDesignComposer } from './features/designer/designerEntry';
 import type { CodeReviewTarget } from './features/code-mode/types';
@@ -284,6 +294,10 @@ import {
   organizationOwnerStateRevision,
   setOrganizationOwnerStopped,
 } from './features/teamOrganization/processing';
+import {
+  resolveFloatingCardHiddenOnToggle,
+  resolveToolPanelDisplayState,
+} from './features/toolPanelVisibility';
 import {
   normalizeTeamBootstrapMode,
   resolveNewSessionBootstrapMode,
@@ -1166,13 +1180,14 @@ function AppContent({
   const handleToggleDetailPanel = useCallback((expanded: boolean | null) => {
     // 团队/代码审核面板和心跳面板互斥，共用右侧工作区同一栏
     setHeartbeatPanelOpen(false);
+    setToolPanelHidden((currentHidden) =>
+      resolveFloatingCardHiddenOnToggle(currentHidden, expanded, mode),
+    );
     if (expanded === null) {
-      setToolPanelHidden(true);
       setTeamAreaExpanded(false);
       setSingleAgentPanelExpanded(false);
       return;
     }
-    setToolPanelHidden(false);
     if (mode === 'team') {
       // 真正处于 Team 模式时不动 teamAreaActiveTab：下面这段"陈旧 team tab 切回
       // planning"的兜底只是给单 Agent 面板用的。曾经按某版交接文档建议去掉这层
@@ -1187,7 +1202,7 @@ function AppContent({
       setTeamAreaActiveTab('planning');
     }
     setSingleAgentPanelExpanded(expanded);
-  }, [mode, setSingleAgentPanelExpanded, setTeamAreaActiveTab, setTeamAreaExpanded, teamAreaActiveTab]);
+  }, [mode, setSingleAgentPanelExpanded, setTeamAreaActiveTab, setTeamAreaExpanded, setToolPanelHidden, teamAreaActiveTab]);
 
   const browserAutoExpandedSessionRef = useRef<string | null>(null);
   useEffect(() => {
@@ -1202,7 +1217,6 @@ function AppContent({
     if (mode === 'team') return;
     if (browserAutoExpandedSessionRef.current === sessionId) return;
     browserAutoExpandedSessionRef.current = sessionId;
-    setToolPanelHidden(false);
     setSingleAgentPanelActiveTab('browser');
     setSingleAgentPanelExpanded(true);
   }, [
@@ -1212,11 +1226,9 @@ function AppContent({
     sessionId,
     setSingleAgentPanelActiveTab,
     setSingleAgentPanelExpanded,
-    setToolPanelHidden,
   ]);
   const handleBrowserTaskOpen = useCallback(() => {
     setHeartbeatPanelOpen(false);
-    setToolPanelHidden(false);
     if (mode === 'team') {
       setTeamAreaActiveTab('browser');
       setTeamAreaExpanded(true);
@@ -1230,14 +1242,12 @@ function AppContent({
     setSingleAgentPanelExpanded,
     setTeamAreaActiveTab,
     setTeamAreaExpanded,
-    setToolPanelHidden,
   ]);
   useDesktopBrowserAutoOpen(sessionId, handleBrowserTaskOpen);
 
   const handleOpenCodeReview = useCallback((target: CodeReviewTarget) => {
     setHeartbeatPanelOpen(false);
     setCodeReviewTarget(target);
-    setToolPanelHidden(false);
     if (mode === 'team') {
       setTeamAreaActiveTab('review');
       setTeamAreaExpanded(true);
@@ -1245,7 +1255,7 @@ function AppContent({
       setSingleAgentPanelActiveTab('review');
       setSingleAgentPanelExpanded(true);
     }
-  }, [mode, setSingleAgentPanelActiveTab, setSingleAgentPanelExpanded, setTeamAreaActiveTab, setTeamAreaExpanded, setToolPanelHidden]);
+  }, [mode, setSingleAgentPanelActiveTab, setSingleAgentPanelExpanded, setTeamAreaActiveTab, setTeamAreaExpanded]);
 
   const handleDividerPointerDown = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
     if (event.button !== 0 || chatPanelResizeDragRef.current) return;
@@ -1325,6 +1335,7 @@ function AppContent({
   );
   const rsiFeatureEnabled = useRSIFeatureEnabled();
   const reaFeatureEnabled = useREAFeatureEnabled();
+  const developerModeEnabled = useDeveloperModeEnabled();
   const workspaceQuotaEnabled = useWorkspaceQuotaEnabled();
   const hiddenNavItems = useMemo<MainNavKey[]>(() => {
     const base: MainNavKey[] = [
@@ -1337,8 +1348,8 @@ function AppContent({
       base.push('workspace', 'approvals');
     }
     const hiddenFeatureItems: MainNavKey[] = [
-      ...(rsiFeatureEnabled ? [] : ['experiments' as const]),
-      ...(reaFeatureEnabled ? [] : ['rea' as const]),
+      ...(developerModeEnabled && rsiFeatureEnabled ? [] : ['experiments' as const]),
+      ...(developerModeEnabled && reaFeatureEnabled ? [] : ['rea' as const]),
     ];
     const rsiFiltered: MainNavKey[] = hiddenFeatureItems.length > 0
       ? [...base, ...hiddenFeatureItems]
@@ -1350,11 +1361,12 @@ function AppContent({
     // 总开关关闭时隐藏导航入口（设置页入口保留，供打开总开关）
     if (!masterEnabled) return [...rsiFiltered, 'personalContext'];
     return rsiFiltered;
-  }, [frontendPlatform, masterEnabled, memoryEnabled, reaFeatureEnabled, rsiFeatureEnabled, workspaceQuotaEnabled]);
+  }, [developerModeEnabled, frontendPlatform, masterEnabled, memoryEnabled, reaFeatureEnabled, rsiFeatureEnabled, workspaceQuotaEnabled]);
   const jiuwenMateHiddenPages = useMemo<JiuwenMateExistingPage[]>(
     () => [
       ...(FEATURE_PERSONAL_CONTEXT_UI && masterEnabled ? [] : ['personalContext' as const]),
       ...(memoryEnabled ? [] : ['memory' as const]),
+      ...(FEATURE_APP_UPDATER_UI && !isEnterprise() ? [] : ['updatepanel' as const]),
     ],
     [masterEnabled, memoryEnabled],
   );
@@ -1374,16 +1386,16 @@ function AppContent({
   }, [activeNav, workspaceQuotaEnabled]);
 
   useEffect(() => {
-    if (!rsiFeatureEnabled && activeNav === 'experiments') {
+    if ((!developerModeEnabled || !rsiFeatureEnabled) && activeNav === 'experiments') {
       setActiveNav('chat');
     }
-  }, [activeNav, rsiFeatureEnabled]);
+  }, [activeNav, developerModeEnabled, rsiFeatureEnabled]);
 
   useEffect(() => {
-    if (!reaFeatureEnabled && activeNav === 'rea') {
+    if ((!developerModeEnabled || !reaFeatureEnabled) && activeNav === 'rea') {
       setActiveNav('chat');
     }
-  }, [activeNav, reaFeatureEnabled]);
+  }, [activeNav, developerModeEnabled, reaFeatureEnabled]);
 
   useEffect(() => {
     if (!serverConfig) {
@@ -1495,17 +1507,24 @@ function AppContent({
           || hasCodeEnvironment;
     }
   }, [appMarketPreview, isElectron, mode, todos.length, subagentCount, teamTaskEvents.length, teamTasks.length, teamMembers.length, extensionReady?.runtimePath, messages.length, isRestoringTeamHistory, sessionId, sessionProject?.work_mode, webUIPanels.panels.length]);
+  const trajectoryTaskPanelAvailable = toolPanelHasContent || isRestoringTeamHistory;
   // 单 agent 模式同样复用集群模式的展开布局（百分比宽度 + 可拖拽分割线），
   // 避免右侧面板与聊天面板平分空间导致宽度与集群模式不一致；auto_harness 走收起态分支。
   const panelExpanded = mode === 'team' ? teamAreaExpanded : singleAgentPanelExpanded;
   // 心跳面板打开时，团队/代码审核面板让出右侧工作区（两者互斥，不共同占用宽度）。
-  const isTeamAreaExpanded = mode !== 'auto_harness' && panelExpanded && toolPanelHasContent && !heartbeatPanelOpen && !toolPanelHidden;
-
-  useEffect(() => {
-    if (panelExpanded && toolPanelHidden) {
-      setToolPanelHidden(false);
-    }
-  }, [panelExpanded, toolPanelHidden, setToolPanelHidden]);
+  // 展开态与收起态浮层的显隐互不覆盖，收起详情面板后恢复浮层原先的打开/关闭状态。
+  const {
+    isExpanded: isTeamAreaExpanded,
+    shouldRenderPanel: shouldRenderToolPanel,
+    chatHeaderPanelState,
+  } = resolveToolPanelDisplayState({
+    mode,
+    panelExpanded,
+    toolPanelHasContent,
+    trajectoryTaskPanelAvailable,
+    heartbeatPanelOpen,
+    floatingCardHidden: toolPanelHidden,
+  });
 
   const { shouldFullscreen, sidebarAutoCollapsed } = useResponsivePanelResize({
     isTeamAreaExpanded,
@@ -1522,14 +1541,13 @@ function AppContent({
   }, [closeSidebarPeek, designCanvasOpen, setSecondarySidebarCollapsed]);
   const rsiSidebarCollapsed = secondarySidebarCollapsed || isRsiNarrowViewport;
   const hasFixedSecondarySidebar =
-    ((activeNav === 'chat' || activeNav === 'cron' || webUITaskPageVisible) && !conversationSidebarCollapsed) ||
+    ((activeNav === 'chat' || webUITaskPageVisible) && !conversationSidebarCollapsed) ||
     (activeNav === 'experiments' && rsiHasExperiments && !rsiSidebarCollapsed);
 
   useEffect(() => {
     if (hasFixedSecondarySidebar || (sidebarPeek === 'settings' && !isSettingsNarrowViewport)) closeSidebarPeek();
   }, [hasFixedSecondarySidebar, sidebarPeek, isSettingsNarrowViewport, closeSidebarPeek]);
 
-  const trajectoryTaskPanelAvailable = toolPanelHasContent || isRestoringTeamHistory;
   const effectiveTeamAreaExpanded = isTeamAreaExpanded;
   const insetTrajectoryFloatingTasks = shouldInsetTrajectoryForFloatingTasks(
     mode,
@@ -2708,9 +2726,14 @@ function AppContent({
         authToastTimerRef.current = null;
       }, 3000);
     };
+    const onGenesisModelsSynced = () => {
+      void handleModelsRefresh();
+    };
     window.addEventListener('jiuwen:auth-changed', onAuthChanged);
+    window.addEventListener(GENESIS_MODELS_SYNCED_EVENT, onGenesisModelsSynced);
     return () => {
       window.removeEventListener('jiuwen:auth-changed', onAuthChanged);
+      window.removeEventListener(GENESIS_MODELS_SYNCED_EVENT, onGenesisModelsSynced);
       if (authToastTimerRef.current != null) window.clearTimeout(authToastTimerRef.current);
     };
   }, [handleModelsRefresh]);
@@ -4955,7 +4978,6 @@ function AppContent({
         appId: target.appId, name: target.name, instanceId: target.instanceId,
       });
       setHeartbeatPanelOpen(false);
-      setToolPanelHidden(false);
       setSingleAgentPanelActiveTab('app');
       setSingleAgentPanelExpanded(true);
     },
@@ -4966,7 +4988,6 @@ function AppContent({
       setHeartbeatPanelOpen,
       setSingleAgentPanelActiveTab,
       setSingleAgentPanelExpanded,
-      setToolPanelHidden,
     ],
   );
 
@@ -4990,6 +5011,28 @@ function AppContent({
     },
     [handleNavigate],
   );
+
+  useEffect(() => {
+    const offNav = registerLibraryNavigationHandler(({ mode: targetMode, picks, initialPrompt }) => {
+      if (targetMode === 'new') {
+        requestSessionNavigation('new', initialPrompt ? { initialInputValue: initialPrompt } : undefined);
+        if (picks.length > 0) {
+          enqueueComposerInjection({ picks });
+        }
+      } else {
+        handleNavigate('chat');
+        enqueueComposerInjection({ picks, textToInsert: initialPrompt });
+      }
+    });
+    const offJump = registerLibrarySessionJumpHandler((targetSessionId) => {
+      handleNavigate('chat');
+      void handleRestoreSession(targetSessionId);
+    });
+    return () => {
+      offNav();
+      offJump();
+    };
+  }, [handleNavigate, handleRestoreSession, requestSessionNavigation]);
 
   const skipModelSetupGuide = useCallback(() => {
     setModelSetupGuideStep(null);
@@ -5311,6 +5354,13 @@ const showWorkspaceDivider = effectiveTeamAreaExpanded && !showConversationNotFo
     if (nav === 'memory') {
       return memoryEnabled ? <MemoryPage isConnected={isConnected} request={request} /> : null;
     }
+    if (nav === 'library') {
+      return (
+        <div className="app-section flex-1 flex min-h-0 overflow-hidden">
+          <LibraryPage isActive mode="digital_employee" />
+        </div>
+      );
+    }
     if (nav === 'agents') {
       return (
         <div className="app-section min-h-0">
@@ -5386,6 +5436,14 @@ const showWorkspaceDivider = effectiveTeamAreaExpanded && !showConversationNotFo
         </div>
       );
     }
+    if (nav === 'updatepanel') {
+      if (!FEATURE_APP_UPDATER_UI) return null;
+      return (
+        <div className="app-section">
+          <UpdatePanel isConnected={isConnected} request={request} />
+        </div>
+      );
+    }
     return (
       <div className="app-section">
         <SettingsPage
@@ -5434,6 +5492,7 @@ const showWorkspaceDivider = effectiveTeamAreaExpanded && !showConversationNotFo
           confirmDiscardSettings={confirmDiscardSettings}
         />
         <LoginDialog />
+        <GenesisLoginDialog />
       </>
     );
   }
@@ -5486,9 +5545,9 @@ const showWorkspaceDivider = effectiveTeamAreaExpanded && !showConversationNotFo
         applicationPlugins={isEnterprise() ? [] : visibleApplicationPlugins}
         onNavItemHover={(key) => {
           const target = (
-            key === 'chat' ||
-            (key === 'settings' && isSettingsNarrowViewport) ||
-            (key === 'experiments' && !rsiListKnownEmpty)
+            (key === 'chat' && activeNav === 'chat') ||
+            (key === 'settings' && activeNav === 'settings' && isSettingsNarrowViewport) ||
+            (key === 'experiments' && activeNav === 'experiments' && !rsiListKnownEmpty)
           ) ? key : null;
           hoverSidebarPeek(!hasFixedSecondarySidebar ? target : null);
         }}
@@ -5512,6 +5571,13 @@ const showWorkspaceDivider = effectiveTeamAreaExpanded && !showConversationNotFo
       <main
         className={`content ${activeNav === 'chat' ? 'content--chat' : ''} ${effectiveTeamAreaExpanded ? 'content--team-expanded' : ''}`}
       >
+        {isCapabilityNavKey(activeNav) && (
+          <CapabilityHubBar
+            activeNav={activeNav}
+            hiddenNavItems={hiddenNavItems}
+            onNavigate={handleNavItemClick}
+          />
+        )}
         {configError && (
           isBackendRestartWindow(isConnected, restartModalOpen) ? (
             <div className="card mb-4" data-testid="app-config-restarting">
@@ -5676,7 +5742,6 @@ const showWorkspaceDivider = effectiveTeamAreaExpanded && !showConversationNotFo
                           <AppMarketEditorAction key={sessionId} sessionId={sessionId} onOpen={preview => {
                             useSessionStore.getState().setAppMarketPreview(sessionId, preview);
                             setHeartbeatPanelOpen(false);
-                            setToolPanelHidden(false);
                             setSingleAgentPanelActiveTab('app');
                             setSingleAgentPanelExpanded(true);
                           }} />
@@ -5704,7 +5769,7 @@ const showWorkspaceDivider = effectiveTeamAreaExpanded && !showConversationNotFo
                         sessionProject={sessionProject}
                         topicStarterProjectId={topicStarterProjectId}
                         welcomeVariant={sessionId === NEW_CONVERSATION_ID ? chatWelcomeVariant : null}
-                        teamAreaExpanded={toolPanelHidden ? null : isTeamAreaExpanded}
+                        teamAreaExpanded={chatHeaderPanelState}
                         autoFocusKey={composerFocusKey}
                         onNavigateToSkills={() => handleNavigate('skills')}
                         onNavigateToAgents={handleNavigateToAgentManagement}
@@ -5789,7 +5854,7 @@ const showWorkspaceDivider = effectiveTeamAreaExpanded && !showConversationNotFo
                 )}
 
                 {/* Tool Panel / Expanded Team Panel */}
-                {!toolPanelHidden && trajectoryTaskPanelAvailable && !showConversationNotFound && !heartbeatPanelOpen && (
+                {shouldRenderToolPanel && !showConversationNotFound && (
                   <ToolPanel
                     webUIPanels={webUIPanels}
                     sessionId={sessionId}
@@ -5874,6 +5939,11 @@ const showWorkspaceDivider = effectiveTeamAreaExpanded && !showConversationNotFo
             />
           </div>
         )}
+        {activeNav === 'library' && (
+          <div className="app-section flex-1 flex min-h-0 overflow-hidden">
+            <LibraryPage isActive={activeNav === 'library'} />
+          </div>
+        )}
         {activeNav === 'workspace' && isEnterprise() && workspaceQuotaEnabled && (
           <div className="app-section min-h-0">
             <WorkspacePanel sessionId={sessionId} />
@@ -5901,20 +5971,7 @@ const showWorkspaceDivider = effectiveTeamAreaExpanded && !showConversationNotFo
           </div>
         )}
         {activeNav === 'cron' && (
-          <div className="chat-layout flex-1 flex min-h-0 overflow-hidden">
-            {/*
-              停留在定时任务时，项目/会话列表不应该还显示"选中"效果——定时任务和它们是同一级的。
-              互斥选中关系，传 null 让列表里的选中态清空（沿用"新建会话时传 null"的既有语义）。
-            */}
-            <ConversationSidebar
-              activeSessionId={null}
-              onNew={(options) => requestSessionNavigation('new', options)}
-              onSelect={requestSessionNavigation}
-              onOpenCron={() => handleNavigate('cron')}
-              isCronActive
-              collapsed={conversationSidebarCollapsed}
-              onToggleCollapse={() => { closeSidebarPeek(); setSecondarySidebarCollapsed((v) => !v); }}
-            />
+          <div className="app-section flex-1 flex min-h-0 overflow-hidden">
             <div className="chat-workspace flex-1 flex min-h-0 overflow-hidden">
               <CronPanel
                   sessionId={sessionId}
@@ -6206,6 +6263,7 @@ const showWorkspaceDivider = effectiveTeamAreaExpanded && !showConversationNotFo
 
       {/* 登录弹窗：默认不显示，由 requestLogin() 等事件唤起 */}
       <LoginDialog />
+      <GenesisLoginDialog />
     </div>
     </WebUISlotProvider>
   );

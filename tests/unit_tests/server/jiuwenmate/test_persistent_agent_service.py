@@ -385,7 +385,7 @@ def test_default_colleague_is_created_once_and_published(tmp_path):
     first = service.ensure_default_colleague(NS)
     second = service.ensure_default_colleague(NS)
 
-    assert first is not None and first.name == "小九" and first.is_default
+    assert first is not None and first.name == "小元" and first.is_default
     assert second.agent_id == first.agent_id
     assert first.current_version == "v1"
     assert [view.agent_id for view in service.list_colleagues(NS)] == [first.agent_id]

@@ -561,9 +561,11 @@ def build_models_defaults_from_frontend(raw_models: Any) -> list[dict[str, Any]]
     """
     if not isinstance(raw_models, list):
         raise ConfigPanelBadRequest("models must be a non-empty list")
-    # 登录送的模型是运行时叠加的，前端回传时要去掉，不能写进 config.yaml：
-    # 它们的凭据会过期，换账号后模型也该跟着变。
-    raw_models = [item for item in raw_models if not is_login_model(item)]
+    # 登录送的模型与 Genesis 企业托管模型均为运行时叠加，前端回传时要去掉，不能写进 config.yaml：
+    # 它们的凭据会过期，换账号或权限变更后模型也会跟着变。
+    from jiuwenswarm.genesis_models.catalog import is_genesis_model_entry
+
+    raw_models = [item for item in raw_models if not is_login_model(item) and not is_genesis_model_entry(item)]
     if not raw_models:
         raise ConfigPanelBadRequest("models must be a non-empty list")
 
@@ -941,6 +943,25 @@ async def models_list_handler(
             models = await asyncio.to_thread(get_default_models, config)
         else:
             models = await asyncio.to_thread(get_available_models, config, auth_session)
+        # Overlay read-only Genesis Platform enterprise models without writing config.yaml.
+        from jiuwenswarm.genesis_models.catalog import (
+            is_genesis_model_entry,
+            list_genesis_model_entries,
+        )
+
+        genesis_entries = await asyncio.to_thread(list_genesis_model_entries, allow_network=True)
+        if genesis_entries:
+            existing_names = {
+                str(((item.get("model_client_config") or {}) if isinstance(item, dict) else {}).get("model_name") or "").strip()
+                for item in models
+            }
+            extra_genesis = [
+                item
+                for item in genesis_entries
+                if str((item.get("model_client_config") or {}).get("model_name") or "").strip() not in existing_names
+            ]
+            if extra_genesis:
+                models = [*models, *extra_genesis]
         # 回显 api_key：raw map 仅收 exec: 引用条目（引用原文），其余形态
         # （明文/${VAR}/密文）回落解析链路值——与现状显示一致；${VAR} 原样
         # 下发会让 replace_all 把占位符判成"已修改"而加密损坏。
@@ -969,7 +990,7 @@ async def models_list_handler(
                 # 其余形态回落解析值（与现状一致，见 raw_api_keys_by_model_id）。
                 "api_key": (
                     ""
-                    if is_login_model(entry)
+                    if (is_login_model(entry) or is_genesis_model_entry(entry))
                     else raw_keys.get(str(entry.get("model_id") or ""), str(mcc.get("api_key") or ""))
                 ),
                 "has_api_key": bool(mcc.get("api_key")),
@@ -1002,9 +1023,11 @@ async def models_list_handler(
             max_tokens = parse_positive_int(mco.get("max_tokens"))
             if max_tokens is not None:
                 result_entry["max_tokens"] = max_tokens
-            if is_login_model(entry):
-                # 登录送的模型：前端据此置灰编辑
+            if is_login_model(entry) or is_genesis_model_entry(entry):
+                # 登录/企业托管模型：前端据此置灰编辑并按来源分组
                 result_entry.update(source=entry.get("source"), read_only=True)
+                if is_genesis_model_entry(entry) and isinstance(entry.get("genesis_meta"), dict):
+                    result_entry["genesis_meta"] = entry["genesis_meta"]
             result.append(result_entry)
         # Zen 免费模型缓存在 AgentServer。调用方把已经格式化好的公开行传进来
         # （Gateway 经 models.zen_entries 取得）。is_default 保持调用方给的值

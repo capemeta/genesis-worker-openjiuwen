@@ -1,0 +1,746 @@
+"""Unit tests for Genesis enterprise model catalog, proxy, and config overlay."""
+
+from __future__ import annotations
+
+import io
+import json
+import time
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
+from urllib.parse import urlparse
+
+import httpx
+import pytest
+
+from jiuwenswarm.common import config as config_mod
+from jiuwenswarm.common import paths as paths_mod
+from jiuwenswarm.genesis_auth import config as genesis_config
+from jiuwenswarm.genesis_auth.config import GenesisAuthConfig
+from jiuwenswarm.genesis_auth.errors import GenesisAuthError
+from jiuwenswarm.genesis_auth.oidc import GenesisAuthService
+from jiuwenswarm.genesis_auth.store import GenesisSessionRecord, GenesisSessionStore, GenesisUserProfile
+from jiuwenswarm.genesis_models.catalog import (
+    GENESIS_PLATFORM_MODEL_SOURCE,
+    GenesisEnterpriseModel,
+    GenesisModelCatalogService,
+    build_genesis_model_entry,
+    clear_genesis_models_cache,
+    is_genesis_model_entry,
+)
+from jiuwenswarm.genesis_models.proxy import GenesisModelProxy, sanitize_gateway_chat_payload
+from jiuwenswarm.genesis_models.proxy_state import (
+    get_local_proxy_config,
+    register_local_proxy,
+    verify_local_proxy_key,
+)
+
+
+@pytest.fixture
+def isolated_data_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    monkeypatch.setenv("JIUWENSWARM_DATA_DIR", str(tmp_path))
+    monkeypatch.setattr(paths_mod, "_workspace_base_dir", tmp_path)
+    paths_mod.reset_path_caches()
+    clear_genesis_models_cache()
+    yield tmp_path
+    clear_genesis_models_cache()
+    paths_mod.reset_path_caches()
+
+
+def _seed_authenticated_service(isolated_data_dir: Path) -> GenesisAuthService:
+    store = GenesisSessionStore()
+    cfg = genesis_config.save_genesis_auth_config(
+        {
+            "auth_issuer": "http://127.0.0.1:9000",
+            "platform_base_url": "http://127.0.0.1:8000",
+            "client_id": "genesis-worker-native",
+        },
+    )
+    session = GenesisSessionRecord(
+        issuer=cfg.auth_issuer,
+        client_id=cfg.client_id,
+        access_token="worker-live-token",
+        refresh_token="worker-refresh-token",
+        id_token="",
+        token_type="Bearer",
+        scope="openid profile offline_access platform.models.invoke",
+        expires_at=time.time() + 3600,
+        obtained_at=time.time(),
+        user=GenesisUserProfile(
+            sub="user-1",
+            username="alice",
+            display_name="Alice Zhang",
+            tenant_id="tenant-1",
+            tenant_name="Acme Corp",
+        ),
+        platform_connected=True,
+        model_gateway_ready=True,
+    )
+    store.save(session)
+    return GenesisAuthService(store=store)
+
+
+class _FakeHandler:
+    def __init__(self, headers: dict[str, str] | None = None, command: str = "POST") -> None:
+        self.headers = headers or {}
+        self.command = command
+        self.status: int | None = None
+        self.response_headers: dict[str, str] = {}
+        self.wfile = io.BytesIO()
+
+    def send_response(self, status: int) -> None:
+        self.status = status
+
+    def send_header(self, key: str, value: str) -> None:
+        self.response_headers[key] = value
+
+    def end_headers(self) -> None:
+        return None
+
+
+def test_proxy_state_persists_and_verifies_key(isolated_data_dir: Path) -> None:
+    base_url, key = register_local_proxy(host="127.0.0.1", port=19199)
+    assert base_url == "http://127.0.0.1:19199/api/genesis/model-proxy/v1"
+    assert len(key) >= 32
+    assert verify_local_proxy_key(key) is True
+    assert verify_local_proxy_key("wrong-key") is False
+
+    loaded_url, loaded_key = get_local_proxy_config()
+    assert loaded_url == base_url
+    assert loaded_key == key
+
+
+def test_catalog_sync_caches_models_and_quota(isolated_data_dir: Path) -> None:
+    auth_service = _seed_authenticated_service(isolated_data_dir)
+    calls: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request.url.path)
+        assert request.headers["Authorization"] == "Bearer worker-live-token"
+        if request.url.path == "/api/model-gateway/v1/models":
+            return httpx.Response(
+                200,
+                json={
+                    "object": "list",
+                    "data": [
+                        {
+                            "id": "11111111-1111-1111-1111-111111111111",
+                            "display_name": "Qwen3-Enterprise",
+                            "is_default": True,
+                            "supports_stream": True,
+                            "supports_tools": True,
+                            "context_window": 131072,
+                            "created": 1700000000,
+                            "owned_by": "enterprise",
+                        },
+                    ],
+                },
+            )
+        if request.url.path == "/api/model-gateway/v1/quota":
+            return httpx.Response(
+                200,
+                json={
+                    "month": "2026-12",
+                    "user_used_tokens": 12000,
+                    "user_limit_tokens": 100000,
+                    "tenant_used_tokens": 50000,
+                    "tenant_limit_tokens": 1000000,
+                    "unlimited": False,
+                },
+            )
+        return httpx.Response(404)
+
+    transport = httpx.MockTransport(handler)
+    catalog_service = GenesisModelCatalogService(
+        auth_service=auth_service,
+        http_client_factory=lambda timeout: httpx.Client(transport=transport, timeout=timeout),
+    )
+
+    first = catalog_service.get_catalog(force_refresh=False)
+    assert first["authenticated"] is True
+    assert first["gateway_ready"] is True
+    assert len(first["models"]) == 1
+    assert first["models"][0]["display_name"] == "Qwen3-Enterprise"
+    assert first["quota"]["user_used_tokens"] == 12000
+    assert calls == ["/api/model-gateway/v1/models", "/api/model-gateway/v1/quota"]
+
+    # Second call within TTL hits disk cache without network calls.
+    second = catalog_service.get_catalog(force_refresh=False)
+    assert second["models"][0]["id"] == "11111111-1111-1111-1111-111111111111"
+    assert len(calls) == 2
+
+    # Force refresh hits Platform again.
+    third = catalog_service.get_catalog(force_refresh=True)
+    assert third["gateway_ready"] is True
+    assert len(calls) == 4
+
+
+def test_catalog_handles_401_gracefully(isolated_data_dir: Path) -> None:
+    auth_service = _seed_authenticated_service(isolated_data_dir)
+    cfg = auth_service.get_config()
+
+    def auth_response(request: httpx.Request) -> httpx.Response:
+        if request.method == "GET":
+            return httpx.Response(200, json={
+                "authorization_endpoint": f"{cfg.auth_issuer}/oauth2/authorize",
+                "token_endpoint": f"{cfg.auth_issuer}/oauth2/token",
+            })
+        return httpx.Response(401, json={"error": "invalid_client"})
+
+    auth_transport = httpx.MockTransport(auth_response)
+    auth_service._http_factory = lambda timeout: httpx.Client(transport=auth_transport, timeout=timeout)
+    transport = httpx.MockTransport(lambda request: httpx.Response(401, json={"detail": "invalid audience"}))
+    catalog_service = GenesisModelCatalogService(
+        auth_service=auth_service,
+        http_client_factory=lambda timeout: httpx.Client(transport=transport, timeout=timeout),
+    )
+
+    res = catalog_service.get_catalog(force_refresh=True)
+    assert res["authenticated"] is True
+    assert res["gateway_ready"] is False
+    assert res["models"] == []
+    assert res["error"]["code"] == "GATEWAY_UNAUTHORIZED"
+
+
+def test_sanitize_gateway_chat_payload_enforces_strict_contract() -> None:
+    raw = {
+        "model": "11111111-1111-1111-1111-111111111111",
+        "messages": [
+            {"role": "system", "content": "Rule A", "extra_field": "drop-me"},
+            {"role": "user", "content": [{"type": "text", "text": "Hello"}]},
+            {"role": "system", "content": "Rule B"},
+            {"role": "assistant", "content": None, "tool_calls": []},
+        ],
+        "stream": False,
+        "stream_options": {"include_usage": True},
+        "max_tokens": 512,
+        "max_completion_tokens": 1024,
+        "tool_choice": "auto",
+        "parallel_tool_calls": True,
+        "n": 3,
+        "extra_body": {"secret": "must-strip"},
+        "reasoning_effort": "high",
+    }
+
+    cleaned = sanitize_gateway_chat_payload(raw)
+    assert "extra_body" not in cleaned
+    assert "reasoning_effort" not in cleaned
+    assert "stream_options" not in cleaned
+    assert "max_tokens" not in cleaned
+    assert cleaned["max_completion_tokens"] == 1024
+    assert "tool_choice" not in cleaned
+    assert "parallel_tool_calls" not in cleaned
+    assert cleaned["n"] == 1
+
+    msgs = cleaned["messages"]
+    assert msgs[0] == {"role": "system", "content": "Rule A\n\nRule B"}
+    assert msgs[1] == {"role": "user", "content": [{"type": "text", "text": "Hello"}]}
+    assert msgs[2] == {"role": "assistant", "content": ""}
+
+
+def test_proxy_rejects_invalid_local_key_and_forwards_valid_chat(isolated_data_dir: Path) -> None:
+    auth_service = _seed_authenticated_service(isolated_data_dir)
+    _, local_key = register_local_proxy(host="127.0.0.1", port=19199)
+    seen_payloads: list[dict[str, Any]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.headers["Authorization"] == "Bearer worker-live-token"
+        seen_payloads.append(json.loads(request.content.decode("utf-8")))
+        return httpx.Response(
+            200,
+            json={
+                "id": "chatcmpl-123",
+                "object": "chat.completion",
+                "model": "11111111-1111-1111-1111-111111111111",
+                "choices": [{"index": 0, "message": {"role": "assistant", "content": "Hi"}, "finish_reason": "stop"}],
+            },
+        )
+
+    proxy = GenesisModelProxy(
+        auth_service=auth_service,
+        http_client_factory=lambda timeout: httpx.Client(transport=httpx.MockTransport(handler), timeout=timeout),
+    )
+
+    bad_handler = _FakeHandler(headers={"Authorization": "Bearer wrong"})
+    proxy.handle_chat_completions(bad_handler, b'{"model":"m","messages":[]}')
+    assert bad_handler.status == 401
+
+    good_handler = _FakeHandler(headers={"Authorization": f"Bearer {local_key}"})
+    raw_body = json.dumps(
+        {
+            "model": "11111111-1111-1111-1111-111111111111",
+            "messages": [{"role": "user", "content": "ping"}],
+            "stream": False,
+            "unknown_extra": 123,
+        },
+    ).encode("utf-8")
+    proxy.handle_chat_completions(good_handler, raw_body)
+    assert good_handler.status == 200
+    assert json.loads(good_handler.wfile.getvalue().decode("utf-8"))["choices"][0]["message"]["content"] == "Hi"
+    assert "unknown_extra" not in seen_payloads[0]
+
+
+def test_proxy_streams_sse_chunks(isolated_data_dir: Path) -> None:
+    auth_service = _seed_authenticated_service(isolated_data_dir)
+    _, local_key = register_local_proxy(host="127.0.0.1", port=19199)
+
+    sse_payload = (
+        b'data: {"id":"c1","choices":[{"delta":{"content":"Hello"}}]}\n\n'
+        b"data: [DONE]\n\n"
+    )
+    transport = httpx.MockTransport(
+        lambda request: httpx.Response(200, headers={"content-type": "text/event-stream"}, content=sse_payload),
+    )
+    proxy = GenesisModelProxy(
+        auth_service=auth_service,
+        http_client_factory=lambda timeout: httpx.Client(transport=transport, timeout=timeout),
+    )
+
+    stream_handler = _FakeHandler(headers={"Authorization": f"Bearer {local_key}"})
+    body = json.dumps({"model": "m1", "messages": [{"role": "user", "content": "hi"}], "stream": True}).encode("utf-8")
+    proxy.handle_chat_completions(stream_handler, body)
+    assert stream_handler.status == 200
+    assert stream_handler.response_headers["Content-Type"].startswith("text/event-stream")
+    assert b"Hello" in stream_handler.wfile.getvalue()
+    assert b"[DONE]" in stream_handler.wfile.getvalue()
+
+
+def test_append_genesis_enterprise_models_preserves_local_models(
+    isolated_data_dir: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    local_entry = {
+        "model_id": "local-1",
+        "model_client_config": {"model_name": "gpt-4o", "api_base": "https://api.example.com", "api_key": "k"},
+        "model_config_obj": {"model_name": "gpt-4o", "model_provider": "OpenAI"},
+    }
+    enterprise_entry = build_genesis_model_entry(
+        GenesisEnterpriseModel(id="uuid-1", display_name="Org Qwen", is_default=True, context_window=65536),
+        proxy_base_url="http://127.0.0.1:19199/api/genesis/model-proxy/v1",
+        local_proxy_key="secret-key",
+        tenant_name="Acme",
+    )
+    monkeypatch.setattr(
+        "jiuwenswarm.genesis_models.catalog.list_genesis_model_entries",
+        lambda allow_network=False: [enterprise_entry],
+    )
+
+    merged = config_mod._append_genesis_enterprise_models([local_entry])
+    assert len(merged) == 2
+    assert merged[0]["model_id"] == "local-1"
+    assert is_genesis_model_entry(merged[1]) is True
+    assert merged[1]["source"] == GENESIS_PLATFORM_MODEL_SOURCE
+    assert merged[1]["read_only"] is True
+    assert merged[1]["alias"] == "Org Qwen"
+
+
+def test_model_catalog_and_selection_resolver_compile_genesis_enterprise_model(
+    isolated_data_dir: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from agent_gateway.common.model_selection import ModelSelection
+    from jiuwenswarm.common.model_catalog import ModelCatalog
+    from jiuwenswarm.common.model_errors import MODEL_SELECTION_FORBIDDEN, ModelSelectionError
+    from jiuwenswarm.common.model_routing_registry import ModelSelectionResolver
+    from jiuwenswarm.server.runtime.agent_adapter.model_factory import build_model_from_entry
+    from jiuwenswarm.server.runtime.model_compiler_adapter import build_model_from_selection, compile_model_selection
+    import inspect
+    import openai
+
+    enterprise_entry = build_genesis_model_entry(
+        GenesisEnterpriseModel(
+            id="11111111-1111-1111-1111-111111111111",
+            display_name="Org Qwen",
+            provider_code="tongyi_qianwen",
+            provider_name="阿里云百炼",
+            is_default=True,
+            context_window=65536,
+        ),
+        proxy_base_url="http://127.0.0.1:19199/api/genesis/model-proxy/v1",
+        local_proxy_key="secret-local-proxy-key",
+        tenant_name="Acme",
+    )
+    assert enterprise_entry["genesis_meta"]["provider_code"] == "tongyi_qianwen"
+    assert enterprise_entry["genesis_meta"]["provider_name"] == "阿里云百炼"
+    assert enterprise_entry["genesis_meta"]["resource_scope"] == "tenant"
+
+    personal_model = GenesisEnterpriseModel.from_dict(
+        {
+            "id": "22222222-2222-2222-2222-222222222222",
+            "display_name": "My Qwen Coder",
+            "provider_code": "tongyi_qianwen",
+            "provider_name": "我的百炼",
+            "resource_scope": "user",
+            "owned_by": "user",
+            "is_default": True,
+        },
+    )
+    assert personal_model is not None
+    personal_entry = build_genesis_model_entry(
+        personal_model,
+        proxy_base_url="http://127.0.0.1:19199/api/genesis/model-proxy/v1",
+        local_proxy_key="secret-local-proxy-key",
+        tenant_name="Acme",
+    )
+    assert personal_entry["genesis_meta"]["resource_scope"] == "user"
+    assert personal_entry["genesis_meta"]["is_personal_default"] is True
+    assert personal_entry["genesis_meta"]["is_org_default"] is False
+    monkeypatch.setattr(
+        "jiuwenswarm.genesis_models.catalog.list_genesis_model_entries",
+        lambda allow_network=False: [enterprise_entry],
+    )
+
+    catalog = ModelCatalog({"models": {"defaults": [], "groups": []}})
+    public = catalog.list_public_models()
+    assert len(public) == 1
+    expected_id = "genesis_11111111-1111-1111-1111-111111111111"
+    assert public[0]["model_id"] == expected_id
+    assert ":" not in public[0]["model_id"]
+    assert public[0]["source"] == GENESIS_PLATFORM_MODEL_SOURCE
+
+    detail = catalog.get_public_model_detail(expected_id, include_api_key=True)
+    assert detail["read_only"] is True
+    assert "api_key" not in detail["model_client_config"]
+
+    # Verify JiuwenSwarm wire selection string "model:<model_id>" parses with split(":", 2) without route_id collision.
+    wire_ref = f"model:{expected_id}"
+    kind, identifier, *route_parts = wire_ref.split(":", 2)
+    selection = ModelSelection(type=kind, id=identifier, route_id=route_parts[0] if route_parts else None)
+    assert selection.type == "model"
+    assert selection.id == expected_id
+    assert selection.route_id is None
+
+    resolved = ModelSelectionResolver(catalog).resolve(selection)
+    assert resolved.model_name == "11111111-1111-1111-1111-111111111111"
+    assert resolved.api_base == "http://127.0.0.1:19199/api/genesis/model-proxy/v1"
+    assert resolved.api_key == "secret-local-proxy-key"
+
+    compiled = compile_model_selection(resolved)
+    assert compiled.model_client_config.api_base == "http://127.0.0.1:19199/api/genesis/model-proxy/v1"
+
+    # Regression: model_config_obj must never leak non-OpenAI kwargs (like model_provider / api_base / api_key)
+    # into OpenAI AsyncCompletions.create(**params).
+    valid_openai_params = set(inspect.signature(openai.resources.chat.completions.AsyncCompletions.create).parameters)
+    for model_instance in (
+        build_model_from_selection(resolved),
+        build_model_from_entry(enterprise_entry["model_client_config"], enterprise_entry["model_config_obj"]),
+    ):
+        req_params = model_instance._client._build_request_params(
+            messages=[{"role": "user", "content": "hi"}],
+            tools=None,
+            temperature=None,
+            top_p=None,
+            model=None,
+            stop=None,
+            max_tokens=None,
+            stream=True,
+        )
+        unexpected = [key for key in req_params if key not in valid_openai_params]
+        assert unexpected == [], f"Unexpected OpenAI SDK kwargs leaked: {unexpected}"
+        assert req_params["model"] == "11111111-1111-1111-1111-111111111111"
+
+    with pytest.raises(ModelSelectionError) as exc_info:
+        config_mod._require_editable_model(catalog.snapshot, expected_id)
+    assert exc_info.value.code == MODEL_SELECTION_FORBIDDEN
+
+
+def test_build_models_defaults_filters_out_genesis_models(isolated_data_dir: Path) -> None:
+    from jiuwenswarm.common.config_panel.models_handlers import build_models_defaults_from_frontend
+
+    items = [
+        {
+            "model_name": "gpt-4o",
+            "api_base": "https://api.openai.com/v1",
+            "api_key": "sk-user",
+            "model_provider": "OpenAI",
+            "is_default": True,
+        },
+        {
+            "model_id": "genesis_11111111-1111-1111-1111-111111111111",
+            "model_name": "11111111-1111-1111-1111-111111111111",
+            "api_base": "http://127.0.0.1:19199/api/genesis/model-proxy/v1",
+            "api_key": "",
+            "model_provider": "OpenAI",
+            "source": GENESIS_PLATFORM_MODEL_SOURCE,
+            "read_only": True,
+        },
+    ]
+    defaults = build_models_defaults_from_frontend(items)
+    assert len(defaults) == 1
+    assert defaults[0]["model_client_config"]["model_name"] == "gpt-4o"
+
+
+def test_sanitize_named_tool_choice_strips_extra_keys() -> None:
+    raw = {
+        "model": "11111111-1111-1111-1111-111111111111",
+        "messages": [{"role": "user", "content": "hi"}],
+        "tools": [{"type": "function", "function": {"name": "search", "description": "s"}}],
+        "tool_choice": {"type": "function", "function": {"name": "search", "extra": "drop"}, "unknown": 1},
+    }
+    cleaned = sanitize_gateway_chat_payload(raw)
+    assert cleaned["tool_choice"] == {"type": "function", "function": {"name": "search"}}
+
+
+def test_proxy_emits_sse_error_when_stream_breaks_midway(isolated_data_dir: Path) -> None:
+    auth_service = _seed_authenticated_service(isolated_data_dir)
+    _, local_key = register_local_proxy(host="127.0.0.1", port=19199)
+
+    class _FailingStream(httpx.SyncByteStream):
+        def __iter__(self):
+            yield b'data: {"id":"c1","choices":[{"delta":{"content":"part"}}]}\n\n'
+            raise httpx.ReadTimeout("mid-stream timeout")
+
+    transport = httpx.MockTransport(
+        lambda request: httpx.Response(200, headers={"content-type": "text/event-stream"}, stream=_FailingStream()),
+    )
+    proxy = GenesisModelProxy(
+        auth_service=auth_service,
+        http_client_factory=lambda timeout: httpx.Client(transport=transport, timeout=timeout),
+    )
+
+    stream_handler = _FakeHandler(headers={"Authorization": f"Bearer {local_key}"})
+    body = json.dumps({"model": "m1", "messages": [{"role": "user", "content": "hi"}], "stream": True}).encode("utf-8")
+    proxy.handle_chat_completions(stream_handler, body)
+    assert stream_handler.status == 200
+    assert stream_handler.response_headers.get("Connection") == "close"
+    output = stream_handler.wfile.getvalue().decode("utf-8")
+    assert "part" in output
+    assert "upstream_timeout" in output
+    assert "HTTP/1." not in output
+
+
+def test_proxy_rotates_token_and_retries_once_on_401(isolated_data_dir: Path) -> None:
+    auth_service = _seed_authenticated_service(isolated_data_dir)
+    _, local_key = register_local_proxy(host="127.0.0.1", port=19199)
+
+    # Simulate another process already having rotated the session on disk when forced refresh runs,
+    # OR auth_service.refresh_session returning a rotated access_token.
+    original_refresh = auth_service.refresh_session
+
+    def fake_refresh(
+        force: bool = False,
+        *,
+        stale_access_token: str | None = None,
+        probe_platform: bool | None = None,
+        expected_identity: tuple[str, str, str, str, str] | None = None,
+    ):
+        current = auth_service._store.load()
+        assert current is not None
+        assert force is True
+        assert stale_access_token == "worker-live-token"
+        assert probe_platform is False
+        assert expected_identity == current.auth_identity
+        current.access_token = "worker-rotated-token"
+        current.expires_at = time.time() + 7200
+        auth_service._store.save(current)
+        return current
+
+    auth_service.refresh_session = fake_refresh  # type: ignore[method-assign]
+    seen_auth: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen_auth.append(request.headers["Authorization"])
+        if request.headers["Authorization"] == "Bearer worker-live-token":
+            return httpx.Response(401, json={"error": {"code": "unauthorized"}})
+        return httpx.Response(
+            200,
+            headers={"content-type": "text/event-stream"},
+            content=b'data: {"id":"c2","choices":[{"delta":{"content":"Recovered"}}]}\n\ndata: [DONE]\n\n',
+        )
+
+    proxy = GenesisModelProxy(
+        auth_service=auth_service,
+        http_client_factory=lambda timeout: httpx.Client(transport=httpx.MockTransport(handler), timeout=timeout),
+    )
+    stream_handler = _FakeHandler(headers={"Authorization": f"Bearer {local_key}"})
+    body = json.dumps({"model": "m1", "messages": [{"role": "user", "content": "hi"}], "stream": True}).encode("utf-8")
+    proxy.handle_chat_completions(stream_handler, body)
+    auth_service.refresh_session = original_refresh  # type: ignore[method-assign]
+
+    assert seen_auth == ["Bearer worker-live-token", "Bearer worker-rotated-token"]
+    assert stream_handler.status == 200
+    assert b"Recovered" in stream_handler.wfile.getvalue()
+
+
+def test_proxy_reports_auth_outage_as_retryable(isolated_data_dir: Path) -> None:
+    auth_service = _seed_authenticated_service(isolated_data_dir)
+
+    def refresh_unavailable(**_kwargs: Any) -> GenesisSessionRecord:
+        raise GenesisAuthError(code="AUTH_UNREACHABLE", message="暂时不可用", http_status=503)
+
+    auth_service.refresh_session = refresh_unavailable
+    _, local_key = register_local_proxy(host="127.0.0.1", port=19199)
+    transport = httpx.MockTransport(lambda _request: httpx.Response(401))
+    proxy = GenesisModelProxy(
+        auth_service=auth_service,
+        http_client_factory=lambda timeout: httpx.Client(transport=transport, timeout=timeout),
+    )
+    handler = _FakeHandler(headers={"Authorization": f"Bearer {local_key}"})
+
+    proxy.handle_models_list(handler)
+
+    assert handler.status == 503
+    assert json.loads(handler.wfile.getvalue())["error"]["type"] == "api_error"
+    assert auth_service.get_status()["authenticated"]
+
+
+def test_proxy_does_not_retry_with_a_replacement_login(isolated_data_dir: Path) -> None:
+    auth_service = _seed_authenticated_service(isolated_data_dir)
+    access_tokens: list[str] = []
+
+    def account_changed(request: httpx.Request) -> httpx.Response:
+        access_tokens.append(request.headers["Authorization"])
+        current = auth_service._store.load()
+        assert current is not None
+        current.access_token = "replacement-access"
+        current.login_generation = "new-login"
+        auth_service._store.save(current)
+        return httpx.Response(401)
+
+    _, local_key = register_local_proxy(host="127.0.0.1", port=19199)
+    transport = httpx.MockTransport(account_changed)
+    proxy = GenesisModelProxy(
+        auth_service=auth_service,
+        http_client_factory=lambda timeout: httpx.Client(transport=transport, timeout=timeout),
+    )
+    handler = _FakeHandler(headers={"Authorization": f"Bearer {local_key}"})
+
+    proxy.handle_models_list(handler)
+
+    assert handler.status == 401
+    assert access_tokens == ["Bearer worker-live-token"]
+    assert auth_service.get_valid_access_token() == "replacement-access"
+
+
+def test_cross_process_stale_token_check_prevents_duplicate_refresh_call(isolated_data_dir: Path) -> None:
+    store = GenesisSessionStore()
+    cfg = genesis_config.save_genesis_auth_config(
+        {
+            "auth_issuer": "http://127.0.0.1:9000",
+            "platform_base_url": "http://127.0.0.1:8000",
+            "client_id": "genesis-worker-native",
+        },
+    )
+    # Disk already contains token B (rotated by another Worker process).
+    store.save(
+        GenesisSessionRecord(
+            issuer=cfg.auth_issuer,
+            client_id=cfg.client_id,
+            access_token="token-B-fresh",
+            refresh_token="rt-B",
+            expires_at=time.time() + 7200,
+            obtained_at=time.time(),
+            user=GenesisUserProfile(sub="u1", display_name="Alice"),
+        ),
+    )
+    http_calls = 0
+
+    def fail_if_called(request: httpx.Request) -> httpx.Response:
+        nonlocal http_calls
+        http_calls += 1
+        return httpx.Response(500)
+
+    service = GenesisAuthService(
+        store=store,
+        http_client_factory=lambda timeout: httpx.Client(transport=httpx.MockTransport(fail_if_called), timeout=timeout),
+    )
+    result = service.refresh_session(force=True, stale_access_token="token-A-old")
+    assert result.access_token == "token-B-fresh"
+    assert http_calls == 0
+
+
+def test_proactive_refresh_falls_back_to_unexpired_token_on_auth_outage(isolated_data_dir: Path) -> None:
+    store = GenesisSessionStore()
+    cfg = genesis_config.save_genesis_auth_config(
+        {
+            "auth_issuer": "http://127.0.0.1:9000",
+            "platform_base_url": "http://127.0.0.1:8000",
+            "client_id": "genesis-worker-native",
+        },
+    )
+    now = time.time()
+    # Token obtained 117 min ago, expires in 3 min -> inside 5 min proactive window, but still unexpired!
+    store.save(
+        GenesisSessionRecord(
+            issuer=cfg.auth_issuer,
+            client_id=cfg.client_id,
+            access_token="still-valid-3m-token",
+            refresh_token="rt-1",
+            obtained_at=now - 7020,
+            expires_at=now + 180,
+            user=GenesisUserProfile(sub="u1", display_name="Alice"),
+        ),
+    )
+
+    def unreachable(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("auth server restarting")
+
+    service = GenesisAuthService(
+        store=store,
+        http_client_factory=lambda timeout: httpx.Client(transport=httpx.MockTransport(unreachable), timeout=timeout),
+    )
+    token = service.get_valid_access_token()
+    assert token == "still-valid-3m-token"
+    assert store.load() is not None
+
+
+def test_fast_path_refresh_persists_rotated_token_without_platform_probes(isolated_data_dir: Path) -> None:
+    store = GenesisSessionStore()
+    cfg = genesis_config.save_genesis_auth_config(
+        {
+            "auth_issuer": "http://127.0.0.1:9000",
+            "platform_base_url": "http://127.0.0.1:8000",
+            "client_id": "genesis-worker-native",
+        },
+    )
+    now = time.time()
+    store.save(
+        GenesisSessionRecord(
+            issuer=cfg.auth_issuer,
+            client_id=cfg.client_id,
+            access_token="expired-token",
+            refresh_token="rt-old",
+            obtained_at=now - 7300,
+            expires_at=now - 10,
+            user=GenesisUserProfile(sub="u1", display_name="Alice"),
+        ),
+    )
+    seen_urls: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen_urls.append(str(request.url))
+        if request.url.path.endswith("/.well-known/openid-configuration"):
+            return httpx.Response(
+                200,
+                json={
+                    "issuer": cfg.auth_issuer,
+                    "authorization_endpoint": f"{cfg.auth_issuer}/oauth2/authorize",
+                    "token_endpoint": f"{cfg.auth_issuer}/oauth2/token",
+                },
+            )
+        if request.url.path.endswith("/oauth2/token"):
+            return httpx.Response(
+                200,
+                json={
+                    "access_token": "fresh-2h-token",
+                    "refresh_token": "rt-new-rotated",
+                    "token_type": "Bearer",
+                    "expires_in": 7200,
+                },
+            )
+        raise AssertionError(f"Unexpected probe request during fast-path refresh: {request.url}")
+
+    service = GenesisAuthService(
+        store=store,
+        http_client_factory=lambda timeout: httpx.Client(transport=httpx.MockTransport(handler), timeout=timeout),
+    )
+    token = service.get_valid_access_token()
+    assert token == "fresh-2h-token"
+    persisted = store.load()
+    assert persisted is not None
+    assert persisted.access_token == "fresh-2h-token"
+    assert persisted.refresh_token == "rt-new-rotated"
+    assert all("8000" not in u for u in seen_urls)
+
+
+

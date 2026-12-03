@@ -1333,8 +1333,17 @@ class AgentRuntime:
                 agent_definition=agent_execution.definition.to_dict(),
                 agent_definition_fingerprint=agent_execution.fingerprint,
             )
+        manager = await self._get_request_manager(request)
+        try:
+            from jiuwenswarm.genesis_skills.admission import reconcile_genesis_skills_for_turn
+
+            reconciled = await reconcile_genesis_skills_for_turn()
+            if reconciled.changed:
+                await manager.refresh_skill_rails()
+        except Exception as exc:  # noqa: BLE001 - fail-closed admission must never crash local turns
+            logger.warning("[RuntimeService] Genesis skill pre-turn verification failed: %s", exc)
         prepared = await prepare_chat_turn(
-            await self._get_request_manager(request),
+            manager,
             request,
             channel_id,
             **prepare_kwargs,

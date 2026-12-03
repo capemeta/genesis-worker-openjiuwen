@@ -16,7 +16,13 @@ import {
  * 「更多」专页按需拉 HUB_MORE_TOP_K（同样 cache→miss 直连）。
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { webRequest } from '../../services/webClient';
+import {
+  fetchCuratedSkillDetail,
+  fetchCuratedSkillsCatalog,
+  type CuratedSkillItem,
+} from '../../genesis/skills/curatedSkillsApi';
 import type { HubSkillDetail, LoadState, MarketplacePluginItem } from './types';
 import { groupMarketplaceSkills } from './skillPanelUtils';
 import { SequenceGuard } from './skillPanelGuards';
@@ -63,6 +69,47 @@ function mapRecommendSkill(s: HubRecommendSkill): MarketplacePluginItem {
   };
 }
 
+function mapCuratedSkill(item: CuratedSkillItem, isEnglish: boolean): MarketplacePluginItem {
+  return {
+    asset_id: `curated:${item.id}`,
+    name: item.id,
+    display_name: isEnglish ? item.display_name_en || item.display_name : item.display_name,
+    short_desc: isEnglish ? item.description_en || item.description : item.description,
+    publisher_name: item.author || '',
+    install_count: 0,
+    like_count: 0,
+    view_count: 0,
+    plugin_type: 'skill',
+    skill_type: 'skill',
+    tags: item.tags || null,
+    latest_version: item.version || null,
+    icon_uri: null,
+    source: 'curated_local',
+    identifier: item.id,
+    category: item.category || null,
+  };
+}
+
+function matchesCuratedSkill(item: CuratedSkillItem, category: string, keyword: string): boolean {
+  const kw = keyword.trim().toLowerCase();
+  const cat = category.trim().toLowerCase();
+  if (!kw && cat && cat !== 'all') {
+    const cats = (item.categories?.length ? item.categories : [item.category]).map((c) => c.toLowerCase());
+    if (!cats.includes(cat)) {
+      return false;
+    }
+  }
+  if (!kw) return true;
+  return (
+    item.id.toLowerCase().includes(kw) ||
+    item.display_name.toLowerCase().includes(kw) ||
+    item.display_name_en.toLowerCase().includes(kw) ||
+    item.description.toLowerCase().includes(kw) ||
+    item.description_en.toLowerCase().includes(kw) ||
+    item.tags.some((tag) => tag.toLowerCase().includes(kw))
+  );
+}
+
 /** Shared by SkillPanel hooks that still bind chat session (install / files / evolution). */
 export type WithSessionFn = <T extends Record<string, unknown> = Record<string, unknown>>(
   params?: T,
@@ -89,6 +136,12 @@ export function useHubMarketplace({
   setMarketplaceSubView,
   skipHubFetch = false,
 }: UseHubMarketplaceParams) {
+  const { i18n } = useTranslation();
+  const isEnglish = (i18n.language || '').toLowerCase().startsWith('en');
+  /** 本地「启元精选」技能目录（合并进精选技能与搜索结果最前面） */
+  const [curatedRawItems, setCuratedRawItems] = useState<CuratedSkillItem[]>([]);
+  const curatedLoadedRef = useRef(false);
+
   /** 搜索结果（online_search） */
   const [hubSkills, setHubSkills] = useState<MarketplacePluginItem[]>([]);
   const [homeCache, setHomeCache] = useState<CatalogCacheMetadata>();
@@ -477,6 +530,20 @@ export function useHubMarketplace({
   );
 
   useEffect(() => {
+    if (skipHubFetch || activeTab !== 'marketplace' || curatedLoadedRef.current) return;
+    curatedLoadedRef.current = true;
+    void fetchCuratedSkillsCatalog()
+      .then((res) => {
+        if (!mountedRef.current) return;
+        setCuratedRawItems(Array.isArray(res.items) ? res.items : []);
+      })
+      .catch(() => {
+        if (!mountedRef.current) return;
+        curatedLoadedRef.current = false;
+      });
+  }, [activeTab, skipHubFetch]);
+
+  useEffect(() => {
     if (skipHubFetch || activeTab !== 'marketplace') return;
 
     if (!searchKeyword) {
@@ -491,10 +558,37 @@ export function useHubMarketplace({
     return () => window.clearTimeout(timer);
   }, [activeTab, marketplaceCategory, searchKeyword, fetchHubHomeSkills, fetchOnlineSearch, skipHubFetch]);
 
-  const { teamSkills, featuredSkills } = useMemo(
-    () => groupMarketplaceSkills(searchKeyword ? hubSkills : [...hubTeamHome, ...hubSkillHome]),
-    [searchKeyword, hubSkills, hubTeamHome, hubSkillHome],
+  const curatedMatchedItems = useMemo(
+    () =>
+      curatedRawItems
+        .filter((item) => matchesCuratedSkill(item, marketplaceCategory, searchKeyword))
+        .map((item) => mapCuratedSkill(item, isEnglish)),
+    [curatedRawItems, marketplaceCategory, searchKeyword, isEnglish],
   );
+
+  const mergedHubSkills = useMemo(() => {
+    if (!searchKeyword) return hubSkills;
+    const curatedNames = new Set(curatedMatchedItems.map((item) => item.name));
+    return [...curatedMatchedItems, ...hubSkills.filter((item) => !curatedNames.has(item.name))];
+  }, [searchKeyword, curatedMatchedItems, hubSkills]);
+
+  const mergedHubSkillMore = useMemo(() => {
+    const curatedNames = new Set(curatedMatchedItems.map((item) => item.name));
+    return [...curatedMatchedItems, ...hubSkillMore.filter((item) => !curatedNames.has(item.name))];
+  }, [curatedMatchedItems, hubSkillMore]);
+
+  const { teamSkills, featuredSkills } = useMemo(() => {
+    const grouped = groupMarketplaceSkills(searchKeyword ? mergedHubSkills : [...hubTeamHome, ...hubSkillHome]);
+    if (searchKeyword) return grouped;
+    const curatedNames = new Set(curatedMatchedItems.map((item) => item.name));
+    return {
+      teamSkills: grouped.teamSkills,
+      featuredSkills: [
+        ...curatedMatchedItems,
+        ...grouped.featuredSkills.filter((item) => !curatedNames.has(item.name)),
+      ],
+    };
+  }, [searchKeyword, mergedHubSkills, hubTeamHome, hubSkillHome, curatedMatchedItems]);
 
   // 广场详情页签（内容详情 / 包含技能，仅技能包显示"包含技能"）
   const [hubDetailTab, setHubDetailTab] = useState<'content' | 'members'>('content');
@@ -507,6 +601,22 @@ export function useHubMarketplace({
       // 每次进入详情 / 切换技能时重置回"内容详情"页签
       setHubDetailTab('content');
       try {
+        if (skill.source === 'curated_local') {
+          const detail = await fetchCuratedSkillDetail(skill.identifier || skill.name);
+          if (!hubDetailGuardRef.current.isCurrent(seq)) return;
+          setHubDetail({
+            success: true,
+            asset_id: skill.asset_id,
+            version: detail.version || skill.latest_version || '',
+            data: {
+              short_desc: skill.short_desc || detail.description,
+              detail_desc: detail.readme_markdown || detail.skill_markdown || skill.short_desc || '',
+            },
+          });
+          setHubDetailState('success');
+          return;
+        }
+
         if (skill.source === 'clawhub') {
           setHubDetail({
             success: true,
@@ -570,15 +680,15 @@ export function useHubMarketplace({
   }, []);
 
   return {
-    hubSkills,
+    hubSkills: mergedHubSkills,
     hubLoading,
     hubCache,
     hubMoreLoading,
     hubTeamHome,
     hubSkillHome,
     hubTeamMore,
-    hubSkillMore,
-    /** 分组结果：swarmskill → 团队技能；普通 Skill 与 SkillPack → 精选技能。 */
+    hubSkillMore: mergedHubSkillMore,
+    /** 分组结果：swarmskill → 团队技能；启元精选 + 普通 Skill 与 SkillPack → 精选技能。 */
     teamSkills,
     featuredSkills,
     selectedHubSkill,

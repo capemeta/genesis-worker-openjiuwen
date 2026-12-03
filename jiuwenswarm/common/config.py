@@ -2168,9 +2168,16 @@ def load_models_config(config: dict[str, Any] | None = None) -> dict[str, Any]:
     models = _require_dict(config.get("models") or {}, "models")
     defaults = _decrypt_model_entries(models.get("defaults") or [])
     agentos = get_agentos_models(config)
+    try:
+        from jiuwenswarm.genesis_models.catalog import list_genesis_model_entries
+
+        genesis = list_genesis_model_entries(allow_network=False)
+    except Exception as exc:  # noqa: BLE001
+        logger.debug("Skip Genesis enterprise models in load_models_config: %s", exc)
+        genesis = []
     groups = [deepcopy(group) for group in models.get("groups") or [] if isinstance(group, dict)]
     by_id: dict[str, dict[str, Any]] = {}
-    for source, entries in (("defaults", defaults), ("agentos", agentos)):
+    for source, entries in (("defaults", defaults), ("agentos", agentos), ("genesis-platform", genesis)):
         for entry in entries:
             if not isinstance(entry, dict):
                 continue
@@ -2179,9 +2186,15 @@ def load_models_config(config: dict[str, Any] | None = None) -> dict[str, Any]:
                 "fallback_tag": (entry.get("model_client_config") or {}).get("model_name"),
             }
             model_id = str(entry.get("model_id") or "").strip()
-            if model_id:
+            if model_id and model_id not in by_id:
                 by_id[model_id] = {"source": source, "entry": entry}
-    return {"defaults": defaults, "agentos": agentos, "groups": groups, "by_id": by_id}
+    return {
+        "defaults": defaults,
+        "agentos": agentos,
+        "genesis": genesis,
+        "groups": groups,
+        "by_id": by_id,
+    }
 
 
 def save_models_candidate(models: dict[str, Any]) -> dict[str, Any]:
@@ -2404,6 +2417,10 @@ def _require_editable_model(models: dict[str, Any], model_id: str) -> None:
 
     if any(entry.get("model_id") == model_id for entry in models.get("agentos") or []):
         raise ModelSelectionError(MODEL_SELECTION_FORBIDDEN, "AgentOS models are read-only")
+    if str(model_id or "").startswith(("genesis_", "genesis:")) or any(
+        entry.get("model_id") == model_id for entry in models.get("genesis") or []
+    ):
+        raise ModelSelectionError(MODEL_SELECTION_FORBIDDEN, "Genesis enterprise models are read-only")
 
 
 def _identity_api_key(mcc: dict[str, Any] | None) -> str:
@@ -2704,6 +2721,30 @@ def get_default_models(config: dict[str, Any] | None = None) -> list[dict[str, A
     return entries
 
 
+def _append_genesis_enterprise_models(base_models: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Append read-only Genesis Platform enterprise models without mutating config.yaml."""
+    try:
+        from jiuwenswarm.genesis_models.catalog import list_genesis_model_entries
+
+        genesis_entries = list_genesis_model_entries(allow_network=False)
+    except Exception as exc:  # noqa: BLE001
+        logger.debug("Skip Genesis enterprise models: %s", exc)
+        return base_models
+    if not genesis_entries:
+        return base_models
+    existing_names = {
+        str((entry.get("model_client_config") or {}).get("model_name") or "").strip()
+        for entry in base_models
+        if isinstance(entry, dict)
+    }
+    extra = [
+        entry
+        for entry in genesis_entries
+        if str((entry.get("model_client_config") or {}).get("model_name") or "").strip() not in existing_names
+    ]
+    return [*base_models, *extra] if extra else base_models
+
+
 def get_available_models(
     config: dict[str, Any] | None = None, session_id: str | None = None
 ) -> list[dict[str, Any]]:
@@ -2723,7 +2764,7 @@ def get_available_models(
     """
     configured = get_default_models(config)
     if not session_id:
-        return configured
+        return _append_genesis_enterprise_models(configured)
     # 登录送的模型始终叠加进列表（不再受 enable_free_models / Opencode Zen 开关约束；
     # Zen 已停用，免费模型来源就是登录）。
     try:
@@ -2732,9 +2773,9 @@ def get_available_models(
         login_entries = list_login_model_entries(session_id)
     except Exception as exc:  # noqa: BLE001 — 登录模型拿不到不该影响已配置模型
         logger.debug("Skip login-provided models: %s", exc)
-        return configured
+        return _append_genesis_enterprise_models(configured)
     if not login_entries:
-        return configured
+        return _append_genesis_enterprise_models(configured)
 
     # 同名以用户自配的为准。按**原样**比较，不做大小写归一：``GLM-5.2``（自配）和
     # ``glm-5.2``（登录送的）是两个模型，归一化会把其中一个藏掉。
@@ -2750,7 +2791,7 @@ def get_available_models(
     ]
     # 登录模型只能追加在配置的模型**之后**：models.list 的 origin_index 就是这里的下标，
     # 保存设置时拿它回查 models.defaults；排到前面会让配置模型的下标错开、保存时写串。
-    return [*configured, *extra]
+    return _append_genesis_enterprise_models([*configured, *extra])
 
 
 def update_default_models_in_config(

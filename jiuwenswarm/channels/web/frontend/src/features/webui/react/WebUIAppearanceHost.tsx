@@ -9,11 +9,11 @@ import { APPEARANCE_PROVIDER_KEY, writeItem } from '../splash/launch.ts';
 import type { WebUIAppearanceSnapshot } from '../appearance/appearance.ts';
 import type { WebUIRuntime } from '../runtime/types.ts';
 import { useOptionalWebUIAppContext } from './WebUIProvider.tsx';
-import { AppearanceBrandContext, DEFAULT_BRAND_NAME, useBrandIdentity } from './appearanceBrand.tsx';
+import { AppearanceBrandContext, DEFAULT_BRAND_FAVICON, DEFAULT_BRAND_NAME, useBrandIdentity } from './appearanceBrand.tsx';
 
 const noopSubscribe = (): (() => void) => () => undefined;
 const noAppearance = (): WebUIAppearanceSnapshot | null => null;
-const DEFAULT_FAVICON = '/favicon.png';
+const DEFAULT_FAVICON = DEFAULT_BRAND_FAVICON;
 
 export interface WebUIAppearanceHostProps {
   /** 测试或特殊宿主的注入点；生产环境由 WebUIProvider 提供。 */
