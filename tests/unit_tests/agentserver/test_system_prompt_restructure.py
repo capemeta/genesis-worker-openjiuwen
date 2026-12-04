@@ -1845,7 +1845,7 @@ async def test_runtime_prompt_distinguishes_cwd_from_project_dir(tmp_path, monke
     )
     assert "Resolve relative paths in user tasks against the current working directory" in prompt
     assert "Agent internal data directory" in prompt
-    assert "## Genesis AI Worker Internal Directories" in prompt
+    assert "## genesis WorkPal Internal Directories" in prompt
     assert str(project_dir) in prompt
     assert str(current_dir) in prompt
     assert str(stale_dir) not in prompt

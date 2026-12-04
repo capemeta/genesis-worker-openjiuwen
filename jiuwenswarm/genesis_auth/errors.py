@@ -5,6 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
+from jiuwenswarm.common.brand import PRODUCT_NAME_ZH
+
 
 @dataclass
 class GenesisAuthError(Exception):
@@ -125,7 +127,7 @@ def make_state_expired_error(detail: str = "") -> GenesisAuthError:
     return GenesisAuthError(
         code="STATE_MISMATCH_OR_EXPIRED",
         message="本次登录请求已失效或已过期",
-        hint="请关闭授权页并返回启元 AI Worker 重新发起登录。",
+        hint=f"请关闭授权页并返回{PRODUCT_NAME_ZH}重新发起登录。",
         detail=detail,
         http_status=400,
         recoverable=True,

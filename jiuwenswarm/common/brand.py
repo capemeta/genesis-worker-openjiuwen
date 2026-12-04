@@ -12,8 +12,8 @@ from __future__ import annotations
 
 import os
 
-PRODUCT_NAME_ZH = "启元AI Worker"
-PRODUCT_NAME_EN = "Genesis AI Worker"
+PRODUCT_NAME_ZH = "启元AI WorkPal"
+PRODUCT_NAME_EN = "genesis WorkPal"
 
 BRAND_FAMILY_ZH = "启元AI"
 BRAND_FAMILY_EN = "Genesis AI"

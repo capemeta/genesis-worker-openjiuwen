@@ -2582,7 +2582,7 @@ export const InputArea = forwardRef<InputAreaHandle, InputAreaProps>(function In
 
   useEffect(() => {
     return registerOfficeDraftHandler(
-      ({ text, replace, picks, fromOfficeExample, openAttachmentPicker: shouldOpenPicker, skillName }) => {
+      ({ text, replace, picks, selectRange, fromOfficeExample, openAttachmentPicker: shouldOpenPicker, skillName }) => {
         if (picks && picks.length > 0) {
           acceptExternalLocalFilePicks(picks);
         }
@@ -2614,22 +2614,37 @@ export const InputArea = forwardRef<InputAreaHandle, InputAreaProps>(function In
             useChatStore.getState().setInputValue(sid, `${current}${sep}${nextText}`);
           }
 
-          const focusAtEnd = () => {
+          const focusDraftSelection = () => {
             const el = inputRef.current;
             if (!el) return;
             el.focus();
             const selection = window.getSelection();
             if (!selection) return;
             const range = document.createRange();
-            range.selectNodeContents(el);
-            range.collapse(false);
+            const firstNode = el.firstChild;
+            if (
+              replace &&
+              !skillName &&
+              selectRange &&
+              firstNode &&
+              firstNode.nodeType === Node.TEXT_NODE &&
+              selectRange.start >= 0 &&
+              selectRange.end <= (firstNode.textContent?.length ?? 0) &&
+              selectRange.start < selectRange.end
+            ) {
+              range.setStart(firstNode, selectRange.start);
+              range.setEnd(firstNode, selectRange.end);
+            } else {
+              range.selectNodeContents(el);
+              range.collapse(false);
+            }
             selection.removeAllRanges();
             selection.addRange(range);
             savedRangeRef.current = range.cloneRange();
           };
 
-          focusAtEnd();
-          requestAnimationFrame(focusAtEnd);
+          focusDraftSelection();
+          requestAnimationFrame(focusDraftSelection);
         }
         if (shouldOpenPicker) {
           void openAttachmentPicker();
@@ -4677,7 +4692,13 @@ export const InputArea = forwardRef<InputAreaHandle, InputAreaProps>(function In
                         : isTeamMode
                           ? (isInterruptible || ownerOrganizationIsProcessing) && !isPaused
                             ? t('chat.placeholderTeamModeProcessing')
-                            : t('chat.placeholderTeamMode')
+                            : workMode === 'code'
+                              ? displayedProject?.name
+                                ? t('codeLaunchpad.placeholderWithProject', { project: displayedProject.name })
+                                : t('codeLaunchpad.placeholder')
+                              : workMode === 'design'
+                                ? t('chat.placeholderDesignMode')
+                                : t('chat.placeholderTeamMode')
                         : isAutoHarnessMode
                           ? t('autoHarness.inputPlaceholder')
                           : isAgentMode && isInterruptible
@@ -4686,7 +4707,13 @@ export const InputArea = forwardRef<InputAreaHandle, InputAreaProps>(function In
                               ? t('chat.placeholderProcessing')
                               : activeOfficeScene
                                 ? t(activeOfficeScene.placeholderKey)
-                                : t('chat.placeholder')
+                                : workMode === 'code'
+                                  ? displayedProject?.name
+                                    ? t('codeLaunchpad.placeholderWithProject', { project: displayedProject.name })
+                                    : t('codeLaunchpad.placeholder')
+                                  : workMode === 'design'
+                                    ? t('chat.placeholderDesignMode')
+                                    : t('chat.placeholder')
               }
               className={cx('chat-input-editor', composerDisabled && 'chat-input-editor--disabled')}
               data-testid="chat-panel-input"

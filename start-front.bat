@@ -3,7 +3,7 @@ setlocal
 cd /d "%~dp0jiuwenswarm\channels\web\frontend"
 
 echo ==================================================
-echo   Genesis Worker OpenJiuwen - Frontend Dev Launcher
+echo   genesis WorkPal - Frontend Dev Launcher
 echo ==================================================
 echo.
 

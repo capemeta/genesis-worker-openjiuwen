@@ -4,17 +4,25 @@
     "appMarket": "Apps"
   },
   "userLogin": {
-    "title": "Genesis AI Worker Sign In"
+    "title": "genesis WorkPal Sign In"
   },
   "appMarket": {
     "title": "App Center",
-    "subtitle": "Manage and monitor Genesis AI Worker applications"
+    "subtitle": "Manage and monitor genesis WorkPal applications",
+    "systemResourceHint": "Shows total CPU and physical memory usage across genesis WorkPal, the operating system, and all other programs. Updates every 3 seconds. The calculation excludes reclaimable memory where available, and estimates may vary by operating system. A warning appears after 3 consecutive readings at or above 85% for either metric and clears when both fall below 75%.",
+    "serverResourceHint": "Shows total CPU and memory usage across all processes on the server running the genesis WorkPal backend. A local connection usually targets this computer. Proxies and port forwarding may target a remote server, and containers may report host statistics. Updates every 3 seconds. A warning appears after 3 consecutive readings at or above 85% for either metric and clears when both fall below 75%."
   },
   "chat": {
     "welcomeLogoAlt": "Genesis AI Logo",
-    "welcomeHeading": "Hello, I'm Genesis AI Worker. What are we working on today?",
-    "groupCreateWelcomeBrand": "Genesis AI Worker",
-    "groupCreateBannerAlt": "Genesis AI Worker Expert Team"
+    "welcomeHeading": "Hello, I'm genesis WorkPal. What are we working on today?",
+    "welcomeSuffix": {
+      "work": "Turn daily work into ready-to-share results",
+      "design": "Turn creative ideas into visuals and videos"
+    },
+    "placeholderDesignMode": "Describe the visual, storyboard, or video story you want to create…",
+    "welcomeBubbleTextDesign": "Hi~ Visuals, storyboards, and video stories — leave them to me!",
+    "groupCreateWelcomeBrand": "genesis WorkPal",
+    "groupCreateBannerAlt": "genesis WorkPal Expert Team"
   },
   "jiuwenmate": {
     "title": "Genesis AI Colleagues",
@@ -25,7 +33,12 @@
     }
   },
   "genesis": {
-    "appTitle": "Genesis AI Worker",
+    "appTitle": "genesis WorkPal",
+    "localServiceRetryHint": "Make sure the local WorkPal service is running, then try again.",
+    "skills": {
+      "noMatches": "No matching organization skills found.",
+      "empty": "Your organization has no published skills compatible with WorkPal desktop."
+    },
     "nav": {
       "capabilityHub": "Hub",
       "more": "More"
@@ -74,7 +87,7 @@
       "popupBlockedHint": "Your browser blocked the sign-in window. Click below to open it manually.",
       "reopenBrowser": "Open Sign-In Page",
       "cancelLogin": "Cancel",
-      "offlineSafeNote": "Local Worker remains fully usable without signing in",
+      "offlineSafeNote": "Local WorkPal remains fully usable without signing in",
       "configureEndpoint": "Configure endpoints",
       "retry": "Retry",
       "checkConfig": "Check Endpoints",
@@ -125,7 +138,7 @@
       "syncNow": "Sync Models",
       "relogin": "Sign In Again",
       "loading": "Syncing organization models…",
-      "empty": "No enterprise models are assigned to Worker yet. Ask your administrator to grant model access in Genesis Studio.",
+      "empty": "No enterprise models are assigned to WorkPal yet. Ask your administrator to grant model access in Genesis Studio.",
       "badgeOrg": "Genesis AI Org",
       "badgeOrgDefault": "Default",
       "personalSectionTitle": "Genesis AI Personal Cloud Models",
@@ -147,6 +160,128 @@
       "pickerGroupPersonal": "Genesis AI · My Cloud Models",
       "pickerBadge": "Genesis AI",
       "pickerLoginCta": "Sign in to Genesis AI for enterprise models"
+    }
+  },
+  "codeLaunchpad": {
+    "sectionLabel": "Code mode starter prototypes",
+    "welcomeSuffix": "Turn ideas straight into runnable apps",
+    "welcomeSuffixProject": "let's build",
+    "welcomeBubbleText": "Hi~ Web apps, dashboards, tools or repo engineering — leave it to me!",
+    "placeholder": "Describe a web app or tool to build, or select a local project directory…",
+    "placeholderWithProject": "Describe a bug to fix or a feature to build in \"{{project}}\"…",
+    "defaultProjectFallback": "current project",
+    "contextCreateHint": "Click a card to seed a ready-to-run prompt",
+    "contextEngineeringHint": "Tip: select a local project directory above to bind your repo",
+    "contextBoundProject": "Active project: {{project}}",
+    "tabs": {
+      "featured": "Featured",
+      "webapp": "Web Apps",
+      "dashboard": "Dashboards",
+      "tool": "Tools",
+      "game": "Mini Games",
+      "engineering": "Repo Dev"
+    },
+    "cards": {
+      "landing": {
+        "title": "Product Landing Page",
+        "desc": "Crisp hero, feature cards & responsive layout ready to preview",
+        "prompt": "Build a clean light-themed product landing page for [AI Workspace Assistant] with a top navigation bar, hero section with primary CTA, 3-column feature cards, and collapsible FAQ, as a single previewable HTML page."
+      },
+      "dashboard": {
+        "title": "Analytics Dashboard",
+        "desc": "KPI tiles, trend charts & quarter filters with realistic sample data",
+        "prompt": "Build an interactive [2026 Sales Analytics] dashboard web page featuring 4 KPI cards, a monthly revenue trend chart, regional ranking bars, and quarter filter controls with realistic sample data."
+      },
+      "pomodoro": {
+        "title": "Pomodoro & Task Timer",
+        "desc": "Animated countdown ring, checkable tasks & local persistence",
+        "prompt": "Build a minimal [Pomodoro Timer + Daily Tasks] web utility with a 25-minute circular progress ring, start/pause/reset controls, task add/check/delete, and localStorage persistence."
+      },
+      "memoryGame": {
+        "title": "Memory Card Game",
+        "desc": "3D flip animations, move counter & difficulty levels ready to play",
+        "prompt": "Build a playable [Memory Match Challenge] HTML5 mini game with smooth 3D card flip animations, move and timer counters, easy/medium/hard levels, and a victory modal in a standalone web page."
+      },
+      "portfolio": {
+        "title": "Personal Portfolio",
+        "desc": "Bio header, showcase card grid & detail modal",
+        "prompt": "Build a personal portfolio site for a [Product Designer / Indie Developer] with a crisp intro header, interactive project card grid with detail modals, and responsive desktop/mobile layout."
+      },
+      "eventForm": {
+        "title": "Event Registration Page",
+        "desc": "Agenda timeline, validated signup form & confirmation pass",
+        "prompt": "Build an event landing and registration page for [2026 AI Builders Salon] with event highlights, agenda schedule, validated signup form, and an instant digital check-in pass after submission."
+      },
+      "docsHub": {
+        "title": "Docs & Help Center",
+        "desc": "Sidebar tree, instant search & one-click code copy",
+        "prompt": "Build a static documentation center web page for [Genesis SDK] with a multi-level sidebar tree, live keyword search, right-hand table of contents, and one-click code copy buttons."
+      },
+      "sprintBoard": {
+        "title": "Sprint Progress Board",
+        "desc": "Burndown curve, task breakdown & delay risk flags",
+        "prompt": "Build an interactive [Engineering Sprint] progress dashboard showing a burndown chart, task status breakdown, team workload, and delayed-item filters."
+      },
+      "serviceMonitor": {
+        "title": "API Health Monitor",
+        "desc": "Live-simulated QPS curve, P99 latency & alert feed",
+        "prompt": "Build a [Microservice API Monitor] visualization web page displaying uptime KPIs, simulated live QPS waveform, P99 latency, and a recent alerts log with a live-refresh toggle."
+      },
+      "budgetBoard": {
+        "title": "Budget Utilization Board",
+        "desc": "Spend progress ring, quarterly bars & interactive slider",
+        "prompt": "Build a [Department Annual Budget] analytics web page with total utilization ring chart, quarterly spend bars, category table, and interactive budget scenario sliders."
+      },
+      "markdownEditor": {
+        "title": "Markdown Live Editor",
+        "desc": "Split preview, formatting toolbar & HTML export",
+        "prompt": "Build a clean [Split-Pane Markdown Editor] web app with formatting shortcuts, live synchronized preview, word count, and one-click HTML export."
+      },
+      "jsonToolkit": {
+        "title": "JSON Formatter & Diff",
+        "desc": "Pretty-print, syntax diagnostics & side-by-side diff",
+        "prompt": "Build a [JSON Formatter & Diff] web utility supporting auto-format, syntax error highlighting, collapsible tree view, minify, and side-by-side JSON diff."
+      },
+      "pricingCalc": {
+        "title": "Interactive Pricing Calc",
+        "desc": "Seat slider, billing toggle & instant quote breakdown",
+        "prompt": "Build a [SaaS Pricing Calculator] web page with a seat-count slider, monthly/annual discount toggle, add-on checkboxes, and real-time quote breakdown."
+      },
+      "pixelIsland": {
+        "title": "Mini Pixel Island",
+        "desc": "Click to place cabins & trees with day/night lighting",
+        "prompt": "Build a cozy interactive [Mini Pixel Island] canvas web app where clicking grid tiles places cabins, trees, ponds, and paths, with sunny/sunset/night lighting switches."
+      },
+      "puzzle2048": {
+        "title": "Minimal 2048 Puzzle",
+        "desc": "Keyboard & swipe controls, smooth merges & undo",
+        "prompt": "Build a smooth [2048 Number Puzzle] HTML5 game supporting arrow keys and touch swipes, merge animations, single-step undo, and local best-score tracking."
+      },
+      "codeTyping": {
+        "title": "Code Typing Challenge",
+        "desc": "Live WPM speed, accuracy & active character highlight",
+        "prompt": "Build a [Developer Code Typing Trainer] web mini game featuring TypeScript and Python snippets, live WPM and accuracy counters, and active character highlighting."
+      },
+      "engArch": {
+        "title": "Map Project Architecture",
+        "desc": "Scan folder layout, entry points & module data flow",
+        "prompt": "Analyze project [{{project}}] to summarize its directory layout, tech stack, key entry points, and core module data flows in a clear architecture overview."
+      },
+      "engBugfix": {
+        "title": "Diagnose & Fix a Bug",
+        "desc": "Paste logs or symptoms to pinpoint root cause & patch",
+        "prompt": "Investigate this issue in project [{{project}}]: [paste error logs or unexpected behavior]. Identify the root cause first, apply a minimal fix, and add a regression test."
+      },
+      "engFeature": {
+        "title": "Build a New Feature",
+        "desc": "Plan file changes matching repo conventions & implement",
+        "prompt": "Add a new feature to project [{{project}}]: [describe requirements and expected UX]. Read the relevant modules, outline a concise change plan, then implement it cleanly."
+      },
+      "engTests": {
+        "title": "Review Code & Add Tests",
+        "desc": "Audit edge cases in recent changes & add unit tests",
+        "prompt": "Review [recently modified modules or files] in project [{{project}}] for edge cases, reliability risks, and performance issues, and add runnable unit tests for critical paths."
+      }
     }
   }
 }

@@ -1,4 +1,4 @@
-"""Standalone Genesis Platform enterprise models package for Genesis Worker."""
+"""Standalone Genesis Platform enterprise models package for genesis WorkPal."""
 
 from jiuwenswarm.genesis_models.catalog import (
     GENESIS_PLATFORM_MODEL_SOURCE,

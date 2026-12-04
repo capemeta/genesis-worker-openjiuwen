@@ -456,7 +456,7 @@ export function GenesisLoginDialog() {
                     type="text"
                     value={clientId}
                     onChange={(e) => setClientId(e.target.value)}
-                    placeholder="genesis-worker-native"
+                    placeholder="genesis-workpal-native"
                     required
                   />
                 </label>

@@ -119,7 +119,7 @@ python .agents/skills/jw-design/scripts/sync_documents.py --document <本次新�
 这项同步是写作收尾，不安装 watcher/Git hook，不授权提交；检视阶段保持候选只读。转测资料继续由 jw-testing 独立管理，不进入正式索引。
 
 
-## 二次开发自定义文档约定（Genesis Worker）
+## 二次开发自定义文档约定（genesis WorkPal）
 
 - **存放目录**：本项目（`genesis-worker-openjiuwen`）二次开发过程中沉淀的自有项目文档、协作规范、运维与环境指南等（不属于 `.agents/agent-docs/` 下 D/F/B/S 研发过程资产的文档），统一放入 `docs/worker/`，不要混入上游 `docs/zh/` 或 `docs/en/`，以减少后续同步官方更新时的冲突。
 - **命名规范**：`docs/worker/` 下的文档统一使用**中文文件名**，并以当前日期（`YYYY-MM-DD`）结尾，例如 `docs/worker/Git协作与官方同步指南_2026-11-30.md`。

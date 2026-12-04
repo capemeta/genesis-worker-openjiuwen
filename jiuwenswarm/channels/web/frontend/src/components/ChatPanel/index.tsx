@@ -54,6 +54,8 @@ import { WelcomeHeading, WelcomeMascot } from './WelcomeBrand';
 import { OfficeLaunchpad } from '../../genesis/office/OfficeLaunchpad';
 import { registerOfficeSendHandler } from '../../genesis/office/officeChatBridge';
 import type { OfficeSceneId } from '../../genesis/office/officeScenes';
+import { CodeLaunchpad } from '../../genesis/code/CodeLaunchpad';
+import { resolveCodeProjectDisplayName } from '../../genesis/code/codeScenes';
 import ChatOverviewIcon from '../../assets/chat-overview.svg?react';
 import PanelCollapseIcon from '../../assets/panel-collapse.svg?react';
 import lineUpIcon from '../../assets/lineUp.svg';
@@ -1216,6 +1218,7 @@ export const ChatPanel = React.memo(function ChatPanel({
   const { t } = useTranslation();
   const workspaceQuotaEnabled = useWorkspaceQuotaEnabled();
   const workMode = useWorkspaceStore((state) => state.workMode);
+  const selectedWorkspaceProject = useWorkspaceStore((state) => state.selectedProject);
   const activeSessionId = useChatStore((s) => s.activeSessionId);
   const conversationId = useOrganizationConversationKey(activeSessionId);
   const expertIsProcessing = useChatStore((s) => s.runtimes[conversationId]?.isProcessing ?? false);
@@ -1282,11 +1285,17 @@ export const ChatPanel = React.memo(function ChatPanel({
     npcSession || conversationCreated || isHistoryRestoring || historyPager || hasTimelineContent || hasPendingQuestion,
   );
   const isGroupCreateWelcome = welcomeVariant === 'group-create';
-  const showOfficeLaunchpad = !isGroupCreateWelcome && workMode !== 'design';
+  const showCodeLaunchpad = !isGroupCreateWelcome && workMode === 'code';
+  const showOfficeLaunchpad = !isGroupCreateWelcome && workMode !== 'design' && !showCodeLaunchpad;
+  const boundCodeProjectName = showCodeLaunchpad
+    ? resolveCodeProjectDisplayName(selectedWorkspaceProject)
+    : null;
   const [selectedOfficeSceneId, setSelectedOfficeSceneId] = useState<OfficeSceneId | null>(null);
+  const [selectedCodeCardId, setSelectedCodeCardId] = useState<string | null>(null);
   useEffect(() => {
     setSelectedOfficeSceneId(null);
-  }, [activeSessionId]);
+    setSelectedCodeCardId(null);
+  }, [activeSessionId, workMode, boundCodeProjectName]);
   const historyLoadedBatchSeq = historyPager?.loadedBatchSeq ?? 0;
   const historyPublishedBatchSeq = historyPager?.publishedBatchSeq ?? 0;
   const historyHasMore = historyPager?.hasMore ?? false;
@@ -2539,7 +2548,21 @@ export const ChatPanel = React.memo(function ChatPanel({
                 />
               )}
               <h2 className="chat-welcome__heading" data-testid="chat-panel-welcome-heading">
-                {isGroupCreateWelcome ? <GroupCreateWelcomeHeading /> : <WelcomeHeading workMode={workMode} />}
+                {isGroupCreateWelcome ? (
+                  <GroupCreateWelcomeHeading />
+                ) : (
+                  <WelcomeHeading
+                    workMode={workMode}
+                    fallbackSuffix={
+                      showCodeLaunchpad
+                        ? boundCodeProjectName
+                          ? t('codeLaunchpad.welcomeSuffixProject')
+                          : t('codeLaunchpad.welcomeSuffix')
+                        : undefined
+                    }
+                    projectBadge={boundCodeProjectName}
+                  />
+                )}
               </h2>
               <div className="chat-welcome__composer" data-testid="chat-panel-welcome-composer">
                 {!isGroupCreateWelcome && (
@@ -2564,7 +2587,11 @@ export const ChatPanel = React.memo(function ChatPanel({
                           </button>
                         </>
                       ) : !showFreeModelsCampaign ? (
-                        t('chat.welcomeBubbleText')
+                        showCodeLaunchpad
+                          ? t('codeLaunchpad.welcomeBubbleText')
+                          : workMode === 'design'
+                            ? t('chat.welcomeBubbleTextDesign')
+                            : t('chat.welcomeBubbleText')
                       ) : (
                         <>
                           <div className="chat-welcome__campaign-heading">
@@ -2644,7 +2671,14 @@ export const ChatPanel = React.memo(function ChatPanel({
                   onSelectScene={setSelectedOfficeSceneId}
                 />
               )}
-              {topicStartersEnabled && !showOfficeLaunchpad && <div className="chat-suggestions" data-testid="chat-panel-welcome-suggestions">
+              {showCodeLaunchpad && (
+                <CodeLaunchpad
+                  boundProjectName={boundCodeProjectName}
+                  selectedCardId={selectedCodeCardId}
+                  onSelectCard={setSelectedCodeCardId}
+                />
+              )}
+              {topicStartersEnabled && !showOfficeLaunchpad && !showCodeLaunchpad && <div className="chat-suggestions" data-testid="chat-panel-welcome-suggestions">
                 {recommendationState !== 'disabled' && topicStarterShowsStatus(recommendationState, Boolean(visibleTopicSlate)) ? (
                   <div
                     className="chat-suggestions__title"

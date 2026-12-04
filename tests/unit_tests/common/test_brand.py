@@ -28,9 +28,9 @@ def test_brand_defaults_and_language_resolution(monkeypatch) -> None:
     monkeypatch.delenv("GENESIS_BRAND_FAMILY_ZH", raising=False)
     monkeypatch.delenv("GENESIS_BRAND_FAMILY_EN", raising=False)
 
-    assert get_product_name("cn") == PRODUCT_NAME_ZH
+    assert get_product_name("cn") == "启元AI WorkPal"
     assert get_product_name("zh-CN") == PRODUCT_NAME_ZH
-    assert get_product_name("en") == PRODUCT_NAME_EN
+    assert get_product_name("en") == "genesis WorkPal"
     assert get_brand_family("zh") == BRAND_FAMILY_ZH
     assert get_brand_family("en") == BRAND_FAMILY_EN
 
@@ -47,7 +47,7 @@ def test_brand_env_overrides(monkeypatch) -> None:
     assert get_brand_family("en") == "Custom Brand"
 
 
-def test_general_identity_prompt_uses_genesis_worker_branding(monkeypatch) -> None:
+def test_general_identity_prompt_uses_genesis_workpal_branding(monkeypatch) -> None:
     monkeypatch.delenv("GENESIS_PRODUCT_NAME_ZH", raising=False)
     monkeypatch.delenv("GENESIS_PRODUCT_NAME_EN", raising=False)
 
@@ -60,7 +60,7 @@ def test_general_identity_prompt_uses_genesis_worker_branding(monkeypatch) -> No
     assert "JiuwenSwarm" not in en_prompt
 
 
-def test_code_system_prompt_uses_genesis_worker_branding(monkeypatch) -> None:
+def test_code_system_prompt_uses_genesis_workpal_branding(monkeypatch) -> None:
     monkeypatch.delenv("GENESIS_PRODUCT_NAME_EN", raising=False)
 
     prompt = build_code_system_prompt()

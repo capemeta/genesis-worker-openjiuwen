@@ -1,7 +1,8 @@
 /**
- * Client for Worker's local /api/genesis/models/* enterprise model endpoints.
+ * Client for WorkPal's local /api/genesis/models/* enterprise model endpoints.
  */
 
+import i18n from '../../i18n';
 import type { GenesisAuthErrorInfo } from '../auth/genesisAuthApi';
 
 export const GENESIS_PLATFORM_MODEL_SOURCE = 'genesis-platform';
@@ -70,7 +71,7 @@ async function requestCatalog(path: string, method: 'GET' | 'POST'): Promise<Gen
         error: {
           code: 'LOCAL_SERVICE_UNAVAILABLE',
           message: '本地企业模型服务暂不可用',
-          hint: '请确认本地 Worker 服务运行正常后重试。',
+          hint: i18n.t('genesis.localServiceRetryHint'),
           detail: `HTTP ${resp.status}`,
           recoverable: true,
         },

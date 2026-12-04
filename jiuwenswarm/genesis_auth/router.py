@@ -8,6 +8,7 @@ import logging
 from typing import Any
 from urllib.parse import ParseResult, parse_qs
 
+from jiuwenswarm.common.brand import PRODUCT_NAME_ZH
 from jiuwenswarm.genesis_auth.errors import GenesisAuthError
 from jiuwenswarm.genesis_auth.oidc import GenesisAuthService, get_genesis_auth_service
 
@@ -141,7 +142,7 @@ def _render_callback_html(
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>{safe_title} · 启元AI Worker</title>
+  <title>{safe_title} · {PRODUCT_NAME_ZH}</title>
   <style>
     * {{ box-sizing: border-box; }}
     body {{
@@ -255,8 +256,8 @@ def _render_callback_html(
     <p class="msg">{safe_msg}</p>
     {hint_block}
     {detail_block}
-    <button class="btn" type="button" onclick="window.close()">返回启元AI Worker</button>
-    <p class="foot">如果此页面未自动关闭，请直接关闭标签页并切回启元AI Worker。</p>
+    <button class="btn" type="button" onclick="window.close()">返回{PRODUCT_NAME_ZH}</button>
+    <p class="foot">如果此页面未自动关闭，请直接关闭标签页并切回{PRODUCT_NAME_ZH}。</p>
   </main>
   <script>
     (function() {{
@@ -360,7 +361,7 @@ def dispatch_genesis_auth_request(
                     success=True,
                     title="登录成功",
                     user_name=record.user.display_name,
-                    message="您已成功登录启元AI账号，正在自动返回启元AI Worker…",
+                    message=f"您已成功登录启元AI账号，正在自动返回{PRODUCT_NAME_ZH}…",
                     hint=record.platform_status_message if not record.platform_connected else "",
                 )
                 _write_html(handler, 200, body_html)
@@ -368,7 +369,7 @@ def dispatch_genesis_auth_request(
                 error_obj = err if err is not None else GenesisAuthError(
                     code="LOGIN_FAILED",
                     message="登录未完成",
-                    hint="请返回启元AI Worker 重新发起登录。",
+                    hint=f"请返回{PRODUCT_NAME_ZH}重新发起登录。",
                 )
                 body_html = _render_callback_html(
                     success=False,

@@ -3,19 +3,25 @@
     "appMarket": "应用中心"
   },
   "userLogin": {
-    "title": "启元AI Worker 登录"
+    "title": "启元AI WorkPal 登录"
   },
   "appMarket": {
     "title": "应用中心",
-    "subtitle": "启元AI Worker 应用的管理与监控",
-    "systemResourceHint": "每 3 秒更新本机整机 CPU 与物理内存占用，包含操作系统和其他所有程序，不是启元AI Worker 单独占用。CPU 或内存连续 3 次达到 85% 时提醒，两项均低于 75% 时解除。",
-    "serverResourceHint": "统计运行后端服务的整台服务器 CPU 与内存占用，包含该机器上的所有进程，不是启元AI Worker 单独占用。每 3 秒更新，CPU 或内存连续 3 次达到 85% 时提醒，两项均低于 75% 时解除。"
+    "subtitle": "启元AI WorkPal 应用的管理与监控",
+    "systemResourceHint": "每 3 秒更新本机整机 CPU 与物理内存占用，包含操作系统和其他所有程序，不是启元AI WorkPal 单独占用。CPU 或内存连续 3 次达到 85% 时提醒，两项均低于 75% 时解除。",
+    "serverResourceHint": "统计运行后端服务的整台服务器 CPU 与内存占用，包含该机器上的所有进程，不是启元AI WorkPal 单独占用。每 3 秒更新，CPU 或内存连续 3 次达到 85% 时提醒，两项均低于 75% 时解除。"
   },
   "chat": {
     "welcomeLogoAlt": "启元AI 标志",
-    "welcomeHeading": "你好，我是启元AI Worker，今天一起推进什么任务？",
-    "groupCreateWelcomeBrand": "启元AI Worker",
-    "groupCreateBannerAlt": "启元AI Worker 专家团创建"
+    "welcomeHeading": "你好，我是启元AI WorkPal，今天一起推进什么任务？",
+    "welcomeSuffix": {
+      "work": "把日常办公交给我，直接出成品",
+      "design": "把创意灵感变成画面与视频"
+    },
+    "placeholderDesignMode": "描述你想创作的画面、分镜或视频故事…",
+    "welcomeBubbleTextDesign": "HI~ 画面、分镜、视频故事，交给我就行～",
+    "groupCreateWelcomeBrand": "启元AI WorkPal",
+    "groupCreateBannerAlt": "启元AI WorkPal 专家团创建"
   },
   "jiuwenmate": {
     "title": "启元AI 员工",
@@ -26,7 +32,12 @@
     }
   },
   "genesis": {
-    "appTitle": "启元AI Worker",
+    "appTitle": "启元AI WorkPal",
+    "localServiceRetryHint": "请确认本地 WorkPal 服务正在运行，然后重试。",
+    "skills": {
+      "noMatches": "组织技能中未找到匹配项",
+      "empty": "当前组织暂无已发布且兼容 WorkPal 桌面端的技能。"
+    },
     "nav": {
       "capabilityHub": "能力中心",
       "more": "更多"
@@ -75,7 +86,7 @@
       "popupBlockedHint": "浏览器拦截了新窗口弹出，请点击下方按钮手动打开认证页面。",
       "reopenBrowser": "打开认证页面",
       "cancelLogin": "取消登录",
-      "offlineSafeNote": "不登录亦可继续使用本机 Worker 全部离线能力",
+      "offlineSafeNote": "不登录亦可继续使用本机 WorkPal 全部离线能力",
       "configureEndpoint": "修改服务地址",
       "retry": "重试",
       "checkConfig": "检查服务配置",
@@ -126,7 +137,7 @@
       "syncNow": "同步目录",
       "relogin": "重新登录",
       "loading": "正在同步组织授权的企业模型…",
-      "empty": "当前组织暂未授权 Worker 可用模型，请联系管理员在启元 Studio 分配模型权限。",
+      "empty": "当前组织暂未授权 WorkPal 可用模型，请联系管理员在启元 Studio 分配模型权限。",
       "badgeOrg": "启元AI 组织",
       "badgeOrgDefault": "默认推荐",
       "personalSectionTitle": "启元AI 个人云端模型",
@@ -148,6 +159,128 @@
       "pickerGroupPersonal": "启元AI · 我的云端模型",
       "pickerBadge": "启元AI",
       "pickerLoginCta": "登录启元AI，获取企业模型"
+    }
+  },
+  "codeLaunchpad": {
+    "sectionLabel": "Code 模式快捷原型",
+    "welcomeSuffix": "把想法直接变成可运行的应用",
+    "welcomeSuffixProject": "一起开发",
+    "welcomeBubbleText": "HI~ 网页、看板、小工具或项目开发，交给我搞定～",
+    "placeholder": "描述你想做的网页、小工具，或选一个本地项目目录开始开发…",
+    "placeholderWithProject": "描述要在「{{project}}」中排查的问题或开发的功能…",
+    "defaultProjectFallback": "当前项目",
+    "contextCreateHint": "点击卡片填入可执行提示词",
+    "contextEngineeringHint": "提示：可在上方选择项目目录绑定本地仓库",
+    "contextBoundProject": "当前目录：{{project}}",
+    "tabs": {
+      "featured": "精选原型",
+      "webapp": "网页应用",
+      "dashboard": "数据看板",
+      "tool": "效率工具",
+      "game": "趣味小游戏",
+      "engineering": "项目开发"
+    },
+    "cards": {
+      "landing": {
+        "title": "产品官网落地页",
+        "desc": "首屏卖点、特性卡片与响应式排版，生成即可预览",
+        "prompt": "帮我做一个[智能办公 AI 助手]的产品官网落地页，采用清爽浅色科技风，包含顶部导航、首屏卖点与主按钮、核心功能 3 栏卡片和常见问题折叠区，生成单页 HTML 并直接预览效果。"
+      },
+      "dashboard": {
+        "title": "可视化数据看板",
+        "desc": "KPI 指标卡、趋势图表与筛选联动，内置示例数据",
+        "prompt": "帮我做一个[2026年销售经营]可视化数据看板网页，包含 4 个核心 KPI 指标卡、月度营收趋势图、区域排行柱状图和按季度筛选联动功能，生成可直接打开交互的网页。"
+      },
+      "pomodoro": {
+        "title": "番茄钟与待办工具",
+        "desc": "倒计时圆环、任务清单勾选与本地状态持久化",
+        "prompt": "帮我做一个极简实用的[番茄钟 + 今日待办]网页小工具，支持 25 分钟倒计时圆环动画、开始/暂停/重置、任务增删勾选以及浏览器本地保存，界面干净护眼。"
+      },
+      "memoryGame": {
+        "title": "翻牌记忆小游戏",
+        "desc": "3D 翻牌动效、计步计时与难度切换，点开就能玩",
+        "prompt": "帮我做一个[翻牌记忆挑战]HTML5 网页小游戏，支持 3D 翻牌动画、步数与用时统计、简单/中等/困难难度切换和胜利结算弹窗，单文件打开就能直接玩。"
+      },
+      "portfolio": {
+        "title": "个人作品集主页",
+        "desc": "头像简介、项目展示卡片与详情弹窗",
+        "prompt": "帮我做一个[产品设计师 / 独立开发者]的个人作品集主页，包含极简个人简介、精选项目卡片网格（点击可看详情弹窗）和联系入口，响应式适配桌面与移动端。"
+      },
+      "eventForm": {
+        "title": "活动预约报名页",
+        "desc": "议程时间轴、表单校验与预约成功凭证",
+        "prompt": "帮我做一个[2026 AI 开发者沙龙]的活动专题与报名页，包含活动亮点、议程安排表、带前端校验的在线报名表单以及提交后的电子签到凭证。"
+      },
+      "docsHub": {
+        "title": "产品文档中心",
+        "desc": "左侧目录树、全文搜索与代码一键复制",
+        "prompt": "帮我搭建一个[启元 SDK]产品文档中心静态网页，包含左侧多级目录导航、关键词即时搜索、右侧文章大纲和代码块一键复制按钮。"
+      },
+      "sprintBoard": {
+        "title": "研发迭代进度看板",
+        "desc": "里程碑燃尽图、任务状态统计与风险预警",
+        "prompt": "帮我做一个[研发版本迭代]进度看板网页，展示当前 Sprint 燃尽曲线、各状态任务占比、成员负载和延期风险清单，支持按状态筛选。"
+      },
+      "serviceMonitor": {
+        "title": "接口健康监控面板",
+        "desc": "QPS、耗时 P99 与异常告警实时模拟刷新",
+        "prompt": "帮我做一个[微服务接口监控]可视化网页，展示服务在线率、QPS 实时波动曲线、P99 延迟和最近告警日志列表，支持模拟刷新开关。"
+      },
+      "budgetBoard": {
+        "title": "部门预算执行分析",
+        "desc": "预算消耗进度、类目占比与模拟调节滑块",
+        "prompt": "帮我做一个[研发部门年度预算]执行分析网页，包含总预算消耗环图、各季度支出柱状图、科目明细表以及可交互的预算调节滑块。"
+      },
+      "markdownEditor": {
+        "title": "Markdown 双栏预览器",
+        "desc": "左侧实时编辑、右侧渲染排版与一键导出",
+        "prompt": "帮我做一个简洁的[Markdown 双栏实时预览器]网页，支持快捷工具栏、实时渲染同步滚动、字数统计和一键导出 HTML / 复制富文本。"
+      },
+      "jsonToolkit": {
+        "title": "JSON 格式化与比对台",
+        "desc": "自动美化校验、节点折叠与双栏差异高亮",
+        "prompt": "帮我做一个[JSON 格式化与比对]网页小工具，支持粘贴 JSON 自动美化、语法错误定位、节点折叠展开、一键压缩和两段 JSON 差异高亮。"
+      },
+      "pricingCalc": {
+        "title": "交互式报价计算器",
+        "desc": "滑块配置席位参数，实时核算费用明细",
+        "prompt": "帮我做一个[SaaS 套餐价格计算器]网页，支持席位数滑块、按月/按年切换折扣、增值模块勾选以及右侧实时报价明细导出。"
+      },
+      "pixelIsland": {
+        "title": "微缩像素生活岛",
+        "desc": "点击建造小屋与树木，支持昼夜光影切换",
+        "prompt": "帮我做一个治愈系的[微缩生活岛]互动网页，在网格小岛上可以点击放置小屋、树木、池塘与小路，支持晴天/黄昏/夜晚光影切换。"
+      },
+      "puzzle2048": {
+        "title": "极简 2048 合成",
+        "desc": "键盘/滑动操控、平滑合并动效与悔步功能",
+        "prompt": "帮我做一个手感丝滑的[2048 数字合成]网页小游戏，支持方向键和触屏滑动、合并缩放动效、撤销一步以及最高分本地记录。"
+      },
+      "codeTyping": {
+        "title": "代码打字速度挑战",
+        "desc": "实时 WPM 速度、准确率统计与键位高亮",
+        "prompt": "帮我做一个[程序员代码打字速度训练]网页小游戏，内置常见 TypeScript/Python 代码片段，实时计算 WPM、正确率并高亮当前字符。"
+      },
+      "engArch": {
+        "title": "快速摸清项目架构",
+        "desc": "扫描目录结构、核心入口与模块调用关系",
+        "prompt": "请帮我分析项目[{{project}}]的整体目录结构、技术栈、核心启动入口与主要模块间的数据流向，输出一份清晰的架构速览。"
+      },
+      "engBugfix": {
+        "title": "定位并修复报错 Bug",
+        "desc": "贴入报错日志或异常现象，定位根因并出修复",
+        "prompt": "帮我在项目[{{project}}]中排查以下问题：[粘贴报错信息或异常现象]。请先定位根因，再给出最小改动修复方案并补充回归测试。"
+      },
+      "engFeature": {
+        "title": "设计并实现新功能",
+        "desc": "按现有代码风格拆解改动清单并落地实现",
+        "prompt": "在项目[{{project}}]中帮我新增一个功能：[描述功能需求与交互预期]。请先阅读相关模块并列出改动计划，确认后完成代码实现。"
+      },
+      "engTests": {
+        "title": "补齐单测与代码审查",
+        "desc": "检查近期改动边界风险并补全自动化测试",
+        "prompt": "请审查项目[{{project}}]中[最近修改的模块或文件]，指出潜在边界条件、性能与健壮性风险，并为关键路径补充可运行的单元测试。"
+      }
     }
   }
 }

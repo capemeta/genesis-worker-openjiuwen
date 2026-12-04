@@ -1,4 +1,4 @@
-"""Genesis Platform enterprise skill integration for Genesis Worker."""
+"""Genesis Platform enterprise skill integration for genesis WorkPal."""
 
 from jiuwenswarm.genesis_skills.provenance import (
     GENESIS_SKILL_PROVENANCE_RELPATH,

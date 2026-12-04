@@ -63,7 +63,7 @@ def _make_session(
 ) -> GenesisSessionRecord:
     return GenesisSessionRecord(
         issuer=issuer,
-        client_id="genesis-worker-native",
+        client_id="genesis-workpal-native",
         access_token="tok-1",
         refresh_token="ref-1",
         expires_at=9999999999.0,

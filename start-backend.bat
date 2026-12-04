@@ -3,7 +3,7 @@ setlocal
 cd /d "%~dp0"
 
 echo ==================================================
-echo   Genesis Worker OpenJiuwen - Backend Launcher
+echo   genesis WorkPal - Backend Launcher
 echo ==================================================
 echo.
 

@@ -796,3 +796,45 @@
   height: 32px;
   gap: 0;
 }
+
+/* ==========================================================================
+   Welcome Heading — Unified 2-Line Hierarchy (Work / Code / Design)
+   Line 1: Calm brand anchor; Line 2: Bold mode slogan (+ optional project pill).
+   ========================================================================== */
+
+:root[data-theme='genesis'] .chat-welcome:not(.chat-welcome--group-create) .chat-welcome__heading {
+  align-items: center;
+  row-gap: 5px;
+  column-gap: 10px;
+  margin: 0 0 18px 0;
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.32;
+  letter-spacing: -0.02em;
+}
+
+:root[data-theme='genesis']
+  .chat-welcome:not(.chat-welcome--group-create)
+  .chat-welcome__heading
+  .chat-welcome__heading-highlight {
+  flex: 0 0 100%;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+  color: var(--color-text-secondary);
+}
+
+@media (max-width: 930px) {
+  :root[data-theme='genesis'] .chat-welcome:not(.chat-welcome--group-create) .chat-welcome__heading {
+    font-size: 24px;
+    line-height: 1.32;
+  }
+
+  :root[data-theme='genesis']
+    .chat-welcome:not(.chat-welcome--group-create)
+    .chat-welcome__heading
+    .chat-welcome__heading-highlight {
+    font-size: 16px;
+  }
+}

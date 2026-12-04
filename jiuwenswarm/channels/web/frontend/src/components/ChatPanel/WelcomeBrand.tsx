@@ -49,11 +49,21 @@ function useHighlightStyle(highlight: readonly string[] | undefined): CSSPropert
 }
 
 /** Brand name plus a per-mode suffix; packages may replace either part (Gateway S_08 section 3.3). */
-export function WelcomeHeading({ workMode }: { workMode: string }) {
+export function WelcomeHeading({
+  workMode,
+  fallbackSuffix,
+  projectBadge,
+}: {
+  workMode: string;
+  fallbackSuffix?: string;
+  projectBadge?: string | null;
+}) {
   const { t, i18n } = useTranslation();
   const identity = useBrandIdentity();
   const welcome = useAppearancePart('welcome');
-  const suffix = welcomeSuffix(welcome ?? undefined, workMode, i18n.language)
+  const appearanceSuffix = welcomeSuffix(welcome ?? undefined, workMode, i18n.language);
+  const suffix = appearanceSuffix
+    ?? fallbackSuffix
     ?? t(workMode === 'design' ? 'chat.welcomeSuffix.design' : 'chat.welcomeSuffix.work');
   const highlight = useHighlightStyle(welcome?.highlight);
   // The second half takes the same colour only when the package asks for the whole line.
@@ -67,6 +77,11 @@ export function WelcomeHeading({ workMode }: { workMode: string }) {
       </span>
       <span data-testid="chat-panel-welcome-heading-suffix" data-variant={suffixStyle ? 'custom' : 'default'}
         style={suffixStyle}>{suffix}</span>
+      {!appearanceSuffix && projectBadge ? (
+        <span className="chat-welcome__heading-project" data-testid="chat-panel-welcome-heading-project">
+          {projectBadge}
+        </span>
+      ) : null}
     </>
   );
 }

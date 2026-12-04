@@ -1277,7 +1277,7 @@ transition:opacity .4s ease,transform .4s ease}
 <body>
 <div class="root">
 <div class="logo">${logoSvg}</div>
-<div class="brand-row"><div class="app-name">启元AI</div><span class="brand-badge">WORKER</span></div>
+<div class="brand-row"><div class="app-name">启元AI</div><span class="brand-badge">WorkPal</span></div>
 <div class="spinner"></div>
 <div class="tip-area">
     <div class="tip-label">启元智能 AI Agent 协同工作台</div>

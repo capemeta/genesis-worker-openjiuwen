@@ -23,6 +23,7 @@ from cryptography.hazmat.primitives.asymmetric import ec, padding, rsa, utils
 from jiuwenswarm.genesis_auth.config import (
     GenesisAuthConfig,
     load_genesis_auth_config,
+    normalize_client_id,
     prefer_ipv4_loopback,
     save_genesis_auth_config,
 )
@@ -272,11 +273,18 @@ class GenesisAuthService:
                 return f"{parsed.scheme}://{parsed.netloc}/api/genesis/auth/callback"
         return "http://127.0.0.1:19199/api/genesis/auth/callback"
 
+    def _load_active_session(self) -> GenesisSessionRecord | None:
+        record = self._store.load()
+        # 签发给旧客户端的令牌仍携带旧 ID，用户需以新客户端重新登录。
+        if record is not None and normalize_client_id(record.client_id) != record.client_id:
+            return None
+        return record
+
     def get_status(self, request_origin: str = "") -> dict[str, Any]:
         """Return frontend-safe authentication status and configuration summary."""
         cfg = self.get_config()
         effective_redirect = self.resolve_redirect_uri(request_origin)
-        record = self._store.load()
+        record = self._load_active_session()
         if record is None:
             return {
                 "authenticated": False,
@@ -536,7 +544,7 @@ class GenesisAuthService:
         """
         should_probe = force if probe_platform is None else probe_platform
         with self._session_mutation():
-            current = self._store.load()
+            current = self._load_active_session()
             if current is None:
                 raise make_refresh_failed_error("本地无已登录会话")
             if expected_identity is not None and current.auth_identity != expected_identity:
@@ -680,7 +688,7 @@ class GenesisAuthService:
         access_token is still unexpired, falls back to the unexpired token so
         in-flight conversations are never interrupted.
         """
-        record = self._store.load()
+        record = self._load_active_session()
         if record is None:
             raise make_refresh_failed_error("未登录启元 AI")
         if record.is_access_token_valid():
@@ -788,7 +796,7 @@ class GenesisAuthService:
             auth_issuer=issuer,
             platform_base_url=platform_url,
             assistant_web_url=cfg.assistant_web_url,
-            client_id=str((overrides or {}).get("client_id") or cfg.client_id).strip(),
+            client_id=normalize_client_id(str((overrides or {}).get("client_id") or cfg.client_id).strip()),
             scopes=cfg.scopes,
             redirect_uri=cfg.redirect_uri,
             http_timeout_seconds=min(cfg.http_timeout_seconds, 6.0),

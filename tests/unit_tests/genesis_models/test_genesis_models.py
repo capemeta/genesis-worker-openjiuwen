@@ -53,7 +53,7 @@ def _seed_authenticated_service(isolated_data_dir: Path) -> GenesisAuthService:
         {
             "auth_issuer": "http://127.0.0.1:9000",
             "platform_base_url": "http://127.0.0.1:8000",
-            "client_id": "genesis-worker-native",
+            "client_id": "genesis-workpal-native",
         },
     )
     session = GenesisSessionRecord(
@@ -618,7 +618,7 @@ def test_cross_process_stale_token_check_prevents_duplicate_refresh_call(isolate
         {
             "auth_issuer": "http://127.0.0.1:9000",
             "platform_base_url": "http://127.0.0.1:8000",
-            "client_id": "genesis-worker-native",
+            "client_id": "genesis-workpal-native",
         },
     )
     # Disk already contains token B (rotated by another Worker process).
@@ -655,7 +655,7 @@ def test_proactive_refresh_falls_back_to_unexpired_token_on_auth_outage(isolated
         {
             "auth_issuer": "http://127.0.0.1:9000",
             "platform_base_url": "http://127.0.0.1:8000",
-            "client_id": "genesis-worker-native",
+            "client_id": "genesis-workpal-native",
         },
     )
     now = time.time()
@@ -690,7 +690,7 @@ def test_fast_path_refresh_persists_rotated_token_without_platform_probes(isolat
         {
             "auth_issuer": "http://127.0.0.1:9000",
             "platform_base_url": "http://127.0.0.1:8000",
-            "client_id": "genesis-worker-native",
+            "client_id": "genesis-workpal-native",
         },
     )
     now = time.time()

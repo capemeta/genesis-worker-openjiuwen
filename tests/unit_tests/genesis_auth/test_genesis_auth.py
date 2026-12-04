@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
+from dataclasses import replace
 import io
 import json
 from threading import Event
@@ -79,7 +80,7 @@ def isolated_auth_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
     monkeypatch.setenv("JIUWENSWARM_DATA_DIR", str(tmp_path))
     monkeypatch.setenv("GENESIS_AUTH_ISSUER", "http://127.0.0.1:9100/genesis-auth")
     monkeypatch.setenv("GENESIS_PLATFORM_BASE_URL", "http://127.0.0.1:8200")
-    monkeypatch.setenv("GENESIS_AUTH_CLIENT_ID", "genesis-worker-native")
+    monkeypatch.setenv("GENESIS_AUTH_CLIENT_ID", "genesis-workpal-native")
     monkeypatch.setattr(paths_mod, "_workspace_base_dir", tmp_path)
     paths_mod.reset_path_caches()
     yield tmp_path
@@ -97,7 +98,7 @@ def test_config_persists_under_system_auth_dir(isolated_auth_env: Path) -> None:
         {
             "auth_issuer": "http://127.0.0.1:9200/genesis-auth/",
             "platform_base_url": "http://127.0.0.1:8200/",
-            "client_id": "genesis-worker-native",
+            "client_id": "genesis-workpal-native",
             "scopes": "openid profile offline_access platform.models.invoke",
         },
     )
@@ -106,8 +107,25 @@ def test_config_persists_under_system_auth_dir(isolated_auth_env: Path) -> None:
     assert not (isolated_auth_env / "profile").exists()
 
     reloaded = load_genesis_auth_config()
-    assert reloaded.client_id == "genesis-worker-native"
+    assert reloaded.client_id == "genesis-workpal-native"
     assert "platform.models.invoke" in reloaded.scopes
+
+
+def test_workpal_loads_legacy_defaults_without_replacing_custom_client(
+    isolated_auth_env: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("GENESIS_AUTH_CLIENT_ID", "genesis-worker-native")
+    assert load_genesis_auth_config().client_id == "genesis-workpal-native"
+
+    path = isolated_auth_env / "auth" / "genesis_config.json"
+    path.write_text('{"client_id": "genesis-worker-native"}', encoding="utf-8")
+    assert load_genesis_auth_config().client_id == "genesis-workpal-native"
+
+    save_genesis_auth_config({"client_id": "custom-client"})
+    assert load_genesis_auth_config().client_id == "custom-client"
+
+    save_genesis_auth_config({"client_id": "genesis-worker-native"})
+    assert json.loads(path.read_text(encoding="utf-8"))["client_id"] == "genesis-workpal-native"
 
 
 def test_full_pkce_login_and_session_sanitization(isolated_auth_env: Path) -> None:
@@ -142,7 +160,7 @@ def test_full_pkce_login_and_session_sanitization(isolated_auth_env: Path) -> No
                 {
                     "iss": issuer,
                     "sub": "user-uuid-123",
-                    "aud": "genesis-worker-native",
+                    "aud": "genesis-workpal-native",
                     "nonce": captured_nonce[0],
                     "sid": "sid-abc",
                     "exp": int(time.time()) + 600,
@@ -305,7 +323,7 @@ def test_platform_offline_degrades_gracefully_after_login(isolated_auth_env: Pat
                 {
                     "iss": issuer,
                     "sub": "user-offline-platform",
-                    "aud": "genesis-worker-native",
+                    "aud": "genesis-workpal-native",
                     "nonce": nonce_holder[0],
                     "exp": int(time.time()) + 600,
                 },
@@ -365,7 +383,7 @@ def test_refresh_rotation_and_revocation_cleanup(isolated_auth_env: Path) -> Non
                     {
                         "iss": issuer,
                         "sub": "user-rotate",
-                        "aud": "genesis-worker-native",
+                        "aud": "genesis-workpal-native",
                         "nonce": nonce_holder[0],
                         "exp": int(time.time()) + 600,
                     },
@@ -431,6 +449,25 @@ def _stored_worker_session(store: GenesisSessionStore) -> GenesisSessionRecord:
     )
     store.save(record)
     return record
+
+
+def test_workpal_requires_login_for_previous_client_session(isolated_auth_env: Path) -> None:
+    store = GenesisSessionStore()
+    session = _stored_worker_session(store)
+    store.save(replace(session, client_id="genesis-worker-native", expires_at=time.time() + 3600))
+    service = GenesisAuthService(store=store)
+
+    assert service.get_status()["status"] == "signed_out"
+    with pytest.raises(GenesisAuthError) as inactive:
+        service.get_valid_session()
+    assert inactive.value.code == "SESSION_EXPIRED"
+    with pytest.raises(GenesisAuthError) as refresh:
+        service.refresh_session(force=True)
+    assert refresh.value.code == "SESSION_EXPIRED"
+
+    store.save(replace(session, expires_at=time.time() + 3600))
+    assert service.get_status()["authenticated"]
+    assert service.get_valid_session().client_id == "genesis-workpal-native"
 
 
 @pytest.mark.parametrize(
@@ -602,6 +639,8 @@ def test_router_renders_graceful_html_on_callback_error(isolated_auth_env: Path)
     assert "text/html" in fake.response_headers.get("content-type", "")
     html_text = fake.wfile.getvalue().decode("utf-8")
     assert "已取消登录授权" in html_text
+    assert "· 启元AI WorkPal</title>" in html_text
+    assert "返回启元AI WorkPal</button>" in html_text
     assert "Traceback" not in html_text
 
 
@@ -635,7 +674,7 @@ def test_hydrates_display_name_from_platform_profile_and_refreshes_without_refre
                 {
                     "iss": issuer,
                     "sub": "f87b5280-1111-2222-3333-444455556666",
-                    "aud": "genesis-worker-native",
+                    "aud": "genesis-workpal-native",
                     "nonce": nonce_holder[0],
                     "exp": int(time.time()) + 600,
                 },

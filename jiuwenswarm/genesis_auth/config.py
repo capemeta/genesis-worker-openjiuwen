@@ -21,7 +21,8 @@ DEFAULT_AUTH_ISSUER = "http://127.0.0.1:9100/genesis-auth"
 DEFAULT_PLATFORM_BASE_URL = "http://127.0.0.1:8200"
 DEFAULT_ASSISTANT_WEB_URL = "http://127.0.0.1:8101/genesis-assistant"
 DEFAULT_STUDIO_WEB_URL = "http://127.0.0.1:8100/genesis-studio"
-DEFAULT_CLIENT_ID = "genesis-worker-native"
+DEFAULT_CLIENT_ID = "genesis-workpal-native"
+_LEGACY_WORKPAL_CLIENT_ID = "genesis-worker-native"
 DEFAULT_SCOPES = "openid profile offline_access platform.models.invoke platform.skills.read"
 DEFAULT_HTTP_TIMEOUT_SECONDS = 10.0
 
@@ -119,6 +120,11 @@ class GenesisAuthConfig:
         }
 
 
+def normalize_client_id(client_id: str) -> str:
+    """Resolve the renamed WorkPal client ID from saved or supplied configuration."""
+    return DEFAULT_CLIENT_ID if client_id == _LEGACY_WORKPAL_CLIENT_ID else client_id
+
+
 def _env_defaults() -> GenesisAuthConfig:
     """Build default config from environment variables."""
     timeout_raw = os.environ.get("GENESIS_AUTH_HTTP_TIMEOUT", "").strip()
@@ -141,7 +147,7 @@ def _env_defaults() -> GenesisAuthConfig:
         studio_web_url=(
             os.environ.get("GENESIS_STUDIO_WEB_URL") or DEFAULT_STUDIO_WEB_URL
         ).strip().rstrip("/"),
-        client_id=(os.environ.get("GENESIS_AUTH_CLIENT_ID") or DEFAULT_CLIENT_ID).strip(),
+        client_id=normalize_client_id((os.environ.get("GENESIS_AUTH_CLIENT_ID") or DEFAULT_CLIENT_ID).strip()),
         scopes=(os.environ.get("GENESIS_AUTH_SCOPES") or DEFAULT_SCOPES).strip(),
         redirect_uri=(os.environ.get("GENESIS_AUTH_REDIRECT_URI") or "").strip(),
         http_timeout_seconds=timeout,
@@ -174,7 +180,7 @@ def load_genesis_auth_config() -> GenesisAuthConfig:
         platform_base_url=_pick_str("platform_base_url", base.platform_base_url).rstrip("/"),
         assistant_web_url=_pick_str("assistant_web_url", base.assistant_web_url).rstrip("/"),
         studio_web_url=_pick_str("studio_web_url", base.studio_web_url).rstrip("/"),
-        client_id=_pick_str("client_id", base.client_id) or base.client_id,
+        client_id=normalize_client_id(_pick_str("client_id", base.client_id) or base.client_id),
         scopes=_pick_str("scopes", base.scopes) or base.scopes,
         redirect_uri=_pick_str("redirect_uri", base.redirect_uri),
         http_timeout_seconds=base.http_timeout_seconds,
@@ -208,7 +214,7 @@ def save_genesis_auth_config(updates: dict[str, Any]) -> GenesisAuthConfig:
         raise GenesisAuthError(
             code="INVALID_CONFIG",
             message="Client ID 不能为空",
-            hint="请填写在启元认证中心登记的 OIDC 客户端 ID（如 genesis-worker-native）。",
+            hint=f"请填写在启元认证中心登记的 OIDC 客户端 ID（如 {DEFAULT_CLIENT_ID}）。",
             http_status=400,
         )
     scopes = " ".join(str(updates.get("scopes", current.scopes)).split())
@@ -229,7 +235,7 @@ def save_genesis_auth_config(updates: dict[str, Any]) -> GenesisAuthConfig:
         platform_base_url=platform_base_url,
         assistant_web_url=assistant_web_url,
         studio_web_url=studio_web_url,
-        client_id=client_id,
+        client_id=normalize_client_id(client_id),
         scopes=scopes,
         redirect_uri=redirect_uri,
         http_timeout_seconds=current.http_timeout_seconds,

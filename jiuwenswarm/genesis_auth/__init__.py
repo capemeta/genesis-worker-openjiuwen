@@ -1,4 +1,4 @@
-"""Standalone Genesis AI OIDC authentication package for Genesis Worker."""
+"""Standalone Genesis AI OIDC authentication package for genesis WorkPal."""
 
 from jiuwenswarm.genesis_auth.config import (
     GenesisAuthConfig,

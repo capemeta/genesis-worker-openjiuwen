@@ -1,8 +1,10 @@
 /**
- * Client for Worker's local /api/genesis/auth/* OIDC authentication endpoints.
+ * Client for WorkPal's local /api/genesis/auth/* OIDC authentication endpoints.
  * All network/parse failures are normalized into structured GenesisAuthErrorInfo
  * objects so the UI can always render graceful, actionable error states.
  */
+
+import i18n from '../../i18n';
 
 export interface GenesisAuthErrorInfo {
   code: string;
@@ -123,7 +125,7 @@ function normalizeErrorPayload(payload: unknown, status: number): GenesisAuthErr
     return {
       code: 'LOCAL_SERVICE_UNAVAILABLE',
       message: '本地认证服务暂不可用',
-      hint: '请确认 Worker 后端服务正在运行后重试。',
+      hint: i18n.t('genesis.localServiceRetryHint'),
       detail: `HTTP ${status}`,
       recoverable: true,
     };
@@ -157,7 +159,7 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
     throw new GenesisAuthRequestError({
       code: 'LOCAL_NETWORK_ERROR',
       message: '无法连接本地认证服务',
-      hint: '请检查本地 Worker 服务是否仍在运行，随后重试。',
+      hint: i18n.t('genesis.localServiceRetryHint'),
       detail,
       recoverable: true,
     });

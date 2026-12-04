@@ -546,7 +546,7 @@ def format_blocked_reason_zh(reason_code: str | None) -> str:
         "AUTH_EXPIRED": "启元 AI 登录态已过期，请重新登录",
         "SKILL_SCOPE_MISSING": "当前登录会话缺少企业技能权限，请重新登录",
         "VERSION_REVOKED": "该技能版本已被组织强制撤回",
-        "TARGET_NOT_SUPPORTED": "组织已关闭该技能在 Worker 桌面端的适用权限",
+        "TARGET_NOT_SUPPORTED": "组织已关闭该技能在 WorkPal 桌面端的适用权限",
         "SKILL_DISABLED": "该技能已被组织停用",
         "UNAUTHORIZED": "当前账号已失去该技能的使用授权",
         "DISTRIBUTION_DISABLED": "组织管理员已关闭桌面端技能分发",

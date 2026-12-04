@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowUpCircle, Check, Loader2, Plus, RefreshCw, X } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { GENESIS_LOGO_URL } from '../brandConfig';
 import { useGenesisAuthStore } from '../auth/useGenesisAuthStore';
 import {
@@ -32,6 +33,7 @@ export function GenesisOrgSkillsSection({
   onInstalled,
   onNotify,
 }: GenesisOrgSkillsSectionProps) {
+  const { t } = useTranslation();
   const authenticated = useGenesisAuthStore((s) => s.authenticated);
   const openLoginDialog = useGenesisAuthStore((s) => s.openLoginDialog);
   const startLogin = useGenesisAuthStore((s) => s.startLogin);
@@ -263,10 +265,8 @@ export function GenesisOrgSkillsSection({
         </div>
       ) : visibleItems.length === 0 ? (
         <div className="genesis-org-skills__banner">
-          <span className="genesis-org-skills__banner-hint">
-            {searchKeyword.trim()
-              ? '组织技能中未找到匹配项'
-              : '当前组织暂无已发布且兼容 Worker 桌面端的技能。'}
+          <span className="genesis-org-skills__banner-hint" data-testid="genesis-org-skills-empty-hint">
+            {t(searchKeyword.trim() ? 'genesis.skills.noMatches' : 'genesis.skills.empty')}
           </span>
         </div>
       ) : (
