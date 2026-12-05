@@ -437,13 +437,13 @@ def test_refresh_rotation_and_revocation_cleanup(isolated_auth_env: Path) -> Non
     assert store.load() is None
 
 
-def _stored_worker_session(store: GenesisSessionStore) -> GenesisSessionRecord:
+def _stored_workpal_session(store: GenesisSessionStore) -> GenesisSessionRecord:
     cfg = load_genesis_auth_config()
     record = GenesisSessionRecord(
         issuer=cfg.auth_issuer,
         client_id=cfg.client_id,
-        access_token="worker-access",
-        refresh_token="worker-refresh",
+        access_token="workpal-access",
+        refresh_token="workpal-refresh",
         expires_at=time.time() - 60,
         user=GenesisUserProfile(sub="account-a"),
     )
@@ -453,7 +453,7 @@ def _stored_worker_session(store: GenesisSessionStore) -> GenesisSessionRecord:
 
 def test_workpal_requires_login_for_previous_client_session(isolated_auth_env: Path) -> None:
     store = GenesisSessionStore()
-    session = _stored_worker_session(store)
+    session = _stored_workpal_session(store)
     store.save(replace(session, client_id="genesis-worker-native", expires_at=time.time() + 3600))
     service = GenesisAuthService(store=store)
 
@@ -486,7 +486,7 @@ def test_refresh_retains_session_on_service_or_client_failure(
     error_code: str,
 ) -> None:
     store = GenesisSessionStore()
-    original = _stored_worker_session(store)
+    original = _stored_workpal_session(store)
 
     def respond(request: httpx.Request) -> httpx.Response:
         if request.method == "GET":
@@ -509,7 +509,7 @@ def test_refresh_waits_for_exclusive_session_lock(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     store = GenesisSessionStore()
-    original = _stored_worker_session(store)
+    original = _stored_workpal_session(store)
 
     def unavailable(_lock: portalocker.Lock) -> None:
         raise portalocker.AlreadyLocked()
@@ -530,7 +530,7 @@ def test_logout_clears_rotated_session_and_revokes_latest_credentials(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     store = GenesisSessionStore()
-    original = _stored_worker_session(store)
+    original = _stored_workpal_session(store)
     refresh_started, logout_started, allow_refresh = Event(), Event(), Event()
     revoked: list[str] = []
 
@@ -579,7 +579,7 @@ def test_logout_clears_rotated_session_and_revokes_latest_credentials(
     assert refresh_service.get_status()["status"] == "signed_out"
 
 
-def test_logout_invalidates_pending_login_in_another_worker_instance(
+def test_logout_invalidates_pending_login_in_another_workpal_instance(
     isolated_auth_env: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

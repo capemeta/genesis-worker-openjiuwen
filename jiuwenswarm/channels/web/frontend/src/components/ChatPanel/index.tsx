@@ -56,6 +56,7 @@ import { registerOfficeSendHandler } from '../../genesis/office/officeChatBridge
 import type { OfficeSceneId } from '../../genesis/office/officeScenes';
 import { CodeLaunchpad } from '../../genesis/code/CodeLaunchpad';
 import { resolveCodeProjectDisplayName } from '../../genesis/code/codeScenes';
+import { DesignLaunchpad } from '../../genesis/design/DesignLaunchpad';
 import ChatOverviewIcon from '../../assets/chat-overview.svg?react';
 import PanelCollapseIcon from '../../assets/panel-collapse.svg?react';
 import lineUpIcon from '../../assets/lineUp.svg';
@@ -1286,15 +1287,18 @@ export const ChatPanel = React.memo(function ChatPanel({
   );
   const isGroupCreateWelcome = welcomeVariant === 'group-create';
   const showCodeLaunchpad = !isGroupCreateWelcome && workMode === 'code';
-  const showOfficeLaunchpad = !isGroupCreateWelcome && workMode !== 'design' && !showCodeLaunchpad;
+  const showDesignLaunchpad = !isGroupCreateWelcome && workMode === 'design';
+  const showOfficeLaunchpad = !isGroupCreateWelcome && !showCodeLaunchpad && !showDesignLaunchpad;
   const boundCodeProjectName = showCodeLaunchpad
     ? resolveCodeProjectDisplayName(selectedWorkspaceProject)
     : null;
   const [selectedOfficeSceneId, setSelectedOfficeSceneId] = useState<OfficeSceneId | null>(null);
   const [selectedCodeCardId, setSelectedCodeCardId] = useState<string | null>(null);
+  const [selectedDesignCaseId, setSelectedDesignCaseId] = useState<string | null>(null);
   useEffect(() => {
     setSelectedOfficeSceneId(null);
     setSelectedCodeCardId(null);
+    setSelectedDesignCaseId(null);
   }, [activeSessionId, workMode, boundCodeProjectName]);
   const historyLoadedBatchSeq = historyPager?.loadedBatchSeq ?? 0;
   const historyPublishedBatchSeq = historyPager?.publishedBatchSeq ?? 0;
@@ -2678,7 +2682,13 @@ export const ChatPanel = React.memo(function ChatPanel({
                   onSelectCard={setSelectedCodeCardId}
                 />
               )}
-              {topicStartersEnabled && !showOfficeLaunchpad && !showCodeLaunchpad && <div className="chat-suggestions" data-testid="chat-panel-welcome-suggestions">
+              {showDesignLaunchpad && (
+                <DesignLaunchpad
+                  selectedCaseId={selectedDesignCaseId}
+                  onSelectCase={setSelectedDesignCaseId}
+                />
+              )}
+              {topicStartersEnabled && !showOfficeLaunchpad && !showCodeLaunchpad && !showDesignLaunchpad && <div className="chat-suggestions" data-testid="chat-panel-welcome-suggestions">
                 {recommendationState !== 'disabled' && topicStarterShowsStatus(recommendationState, Boolean(visibleTopicSlate)) ? (
                   <div
                     className="chat-suggestions__title"

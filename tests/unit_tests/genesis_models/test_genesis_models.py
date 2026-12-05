@@ -59,8 +59,8 @@ def _seed_authenticated_service(isolated_data_dir: Path) -> GenesisAuthService:
     session = GenesisSessionRecord(
         issuer=cfg.auth_issuer,
         client_id=cfg.client_id,
-        access_token="worker-live-token",
-        refresh_token="worker-refresh-token",
+        access_token="workpal-live-token",
+        refresh_token="workpal-refresh-token",
         id_token="",
         token_type="Bearer",
         scope="openid profile offline_access platform.models.invoke",
@@ -116,7 +116,7 @@ def test_catalog_sync_caches_models_and_quota(isolated_data_dir: Path) -> None:
 
     def handler(request: httpx.Request) -> httpx.Response:
         calls.append(request.url.path)
-        assert request.headers["Authorization"] == "Bearer worker-live-token"
+        assert request.headers["Authorization"] == "Bearer workpal-live-token"
         if request.url.path == "/api/model-gateway/v1/models":
             return httpx.Response(
                 200,
@@ -244,7 +244,7 @@ def test_proxy_rejects_invalid_local_key_and_forwards_valid_chat(isolated_data_d
     seen_payloads: list[dict[str, Any]] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
-        assert request.headers["Authorization"] == "Bearer worker-live-token"
+        assert request.headers["Authorization"] == "Bearer workpal-live-token"
         seen_payloads.append(json.loads(request.content.decode("utf-8")))
         return httpx.Response(
             200,
@@ -527,10 +527,10 @@ def test_proxy_rotates_token_and_retries_once_on_401(isolated_data_dir: Path) ->
         current = auth_service._store.load()
         assert current is not None
         assert force is True
-        assert stale_access_token == "worker-live-token"
+        assert stale_access_token == "workpal-live-token"
         assert probe_platform is False
         assert expected_identity == current.auth_identity
-        current.access_token = "worker-rotated-token"
+        current.access_token = "workpal-rotated-token"
         current.expires_at = time.time() + 7200
         auth_service._store.save(current)
         return current
@@ -540,7 +540,7 @@ def test_proxy_rotates_token_and_retries_once_on_401(isolated_data_dir: Path) ->
 
     def handler(request: httpx.Request) -> httpx.Response:
         seen_auth.append(request.headers["Authorization"])
-        if request.headers["Authorization"] == "Bearer worker-live-token":
+        if request.headers["Authorization"] == "Bearer workpal-live-token":
             return httpx.Response(401, json={"error": {"code": "unauthorized"}})
         return httpx.Response(
             200,
@@ -557,7 +557,7 @@ def test_proxy_rotates_token_and_retries_once_on_401(isolated_data_dir: Path) ->
     proxy.handle_chat_completions(stream_handler, body)
     auth_service.refresh_session = original_refresh  # type: ignore[method-assign]
 
-    assert seen_auth == ["Bearer worker-live-token", "Bearer worker-rotated-token"]
+    assert seen_auth == ["Bearer workpal-live-token", "Bearer workpal-rotated-token"]
     assert stream_handler.status == 200
     assert b"Recovered" in stream_handler.wfile.getvalue()
 
@@ -608,7 +608,7 @@ def test_proxy_does_not_retry_with_a_replacement_login(isolated_data_dir: Path) 
     proxy.handle_models_list(handler)
 
     assert handler.status == 401
-    assert access_tokens == ["Bearer worker-live-token"]
+    assert access_tokens == ["Bearer workpal-live-token"]
     assert auth_service.get_valid_access_token() == "replacement-access"
 
 
@@ -621,7 +621,7 @@ def test_cross_process_stale_token_check_prevents_duplicate_refresh_call(isolate
             "client_id": "genesis-workpal-native",
         },
     )
-    # Disk already contains token B (rotated by another Worker process).
+    # Disk already contains token B (rotated by another WorkPal process).
     store.save(
         GenesisSessionRecord(
             issuer=cfg.auth_issuer,

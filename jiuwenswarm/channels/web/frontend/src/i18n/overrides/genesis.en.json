@@ -162,6 +162,10 @@
       "pickerLoginCta": "Sign in to Genesis AI for enterprise models"
     }
   },
+  "codeMode": {
+    "code": "Code",
+    "codeDescription": "Build web apps & tools, or develop in a project directory"
+  },
   "codeLaunchpad": {
     "sectionLabel": "Code mode starter prototypes",
     "welcomeSuffix": "Turn ideas straight into runnable apps",
@@ -281,6 +285,41 @@
         "title": "Review Code & Add Tests",
         "desc": "Audit edge cases in recent changes & add unit tests",
         "prompt": "Review [recently modified modules or files] in project [{{project}}] for edge cases, reliability risks, and performance issues, and add runnable unit tests for critical paths."
+      }
+    }
+  },
+  "designLaunchpad": {
+    "sectionLabel": "Featured creative studio cases",
+    "heading": "Featured Cases",
+    "pipelineLabel": "Automated design workflow stages",
+    "seedScript": "Use brief",
+    "pipeline": {
+      "brief": "Brief",
+      "character": "Cast",
+      "scene": "Scenes",
+      "storyboard": "Boards",
+      "compose": "Final Cut"
+    },
+    "cases": {
+      "commercial": {
+        "title": "Studio Product Film",
+        "desc": "Sculpted studio lighting, macro close-ups & crisp transitions",
+        "prompt": "Create a [15-second] commercial film for [wireless noise-canceling headphones] in a [minimalist studio lighting] style, opening with macro textures, glowing acoustic waves, and a clean lifestyle finale in 16:9, generating brief, cast, scenes, storyboard, clips, and final cut."
+      },
+      "anime": {
+        "title": "Warm Anime Short",
+        "desc": "Character sheet + 4 golden-hour narrative shots",
+        "prompt": "Direct a [20-second] heartwarming anime short starring [a young girl in a yellow scarf and an orange tabby cat] waiting at a [twilight seaside station] for a glowing train, in warm hand-painted 16:9 animation with character design, scenes, 4 storyboards, and composed video."
+      },
+      "guofeng": {
+        "title": "Ink Landscape Reel",
+        "desc": "Blue-green ink washes & flowing camera motion for vertical video",
+        "prompt": "Produce a [15-second] neo-Chinese aesthetic short titled [Spring Rain over Emerald Peaks], blending translucent ink mountains, drifting mist, and a lone bamboo skiff in vertical 9:16 format with scenes, storyboards, and motion clips."
+      },
+      "scifi": {
+        "title": "Sci-Fi Cinema Trailer",
+        "desc": "Anamorphic wide framing & sweeping orbital camera moves",
+        "prompt": "Create a [20-second] sci-fi movie teaser set at a [near-future orbital ring station], following a [lone explorer] watching a glowing blue planet rise in crisp 21:9 cinema widescreen, generating characters, scenes, multi-shot storyboards, and final cut."
       }
     }
   }

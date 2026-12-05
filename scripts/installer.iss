@@ -1,4 +1,4 @@
-; Copyright (c) Huawei Technologies Co., Ltd. 2025-2026. All rights reserved.
+﻿; Copyright (c) Huawei Technologies Co., Ltd. 2025-2026. All rights reserved.
 ; Inno Setup installer script
 ; 仅由 scripts\build-exe.ps1 调用；wrapper 从 pyproject.toml 读取并传入构建配置。
 
@@ -19,17 +19,16 @@
 #endif
 
 #define MyAppName BuildDisplayName
+#define MyAppDisplayName "启元AI WorkPal"
 #define MyAppVersion BuildVersion
-#define MyAppPublisher "openJiuwen"
+#define MyAppPublisher "启元AI"
 #define MyAppExeName BuildExecutableNameWindows
-#define MyAppURL "https://openjiuwen.com"
 
 [Setup]
-AppId={{6DC96977-C194-44FE-812D-D4F0B576BD905}
-AppName={#MyAppName}
+AppId={{A7F3C2D1-8E4B-4F19-9A62-3E8D5B1C4F20}
+AppName={#MyAppDisplayName}
 AppVersion={#MyAppVersion}
 AppPublisher={#MyAppPublisher}
-AppPublisherURL={#MyAppURL}
 ; Per-user install: LocalAppData is user-writable, so the installer no longer
 ; needs administrator privileges. The previous admin lineage installed into
 ; {autopf} (Program Files); a [Code] hook migrates those installs away.
@@ -38,12 +37,14 @@ DefaultDirName={localappdata}\Programs\{#MyAppName}
 ; uninstall was interrupted, that directory is still under Program Files and
 ; cannot be safely written by this per-user installer.
 UsePreviousAppDir=no
-DefaultGroupName={#MyAppName}
+DefaultGroupName={#MyAppDisplayName}
 DisableProgramGroupPage=yes
 OutputDir=..\dist
 OutputBaseFilename={#BuildSetupBaseName}
-SetupIconFile=..\jiuwenswarm\channels\web\frontend\public\logo.ico
+SetupIconFile=..\jiuwenswarm\channels\web\frontend\public\genesis\logo.ico
 UninstallDisplayIcon={app}\logo-{#MyAppVersion}.ico
+WizardImageFile=..\jiuwenswarm\channels\web\frontend\public\genesis\wizard-banner.bmp
+WizardSmallImageFile=..\jiuwenswarm\channels\web\frontend\public\genesis\wizard-small.bmp
 Compression=lzma2/normal
 SolidCompression=yes
 WizardStyle=modern
@@ -54,7 +55,7 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 ; Keep the legacy and current mutexes stable across installer AppId transitions.
 ; New frozen processes also create the product-derived mutexes.
-AppMutex=JiuwenSwarm.App,Global\JiuwenSwarm.App,{#MyAppName}.App,Global\{#MyAppName}.App
+AppMutex=JiuwenSwarm.App,Global\JiuwenSwarm.App,WorkSwarm.App,Global\WorkSwarm.App,{#MyAppName}.App,Global\{#MyAppName}.App
 CloseApplications=yes
 RestartApplications=no
 ChangesEnvironment=yes
@@ -66,6 +67,7 @@ ChangesEnvironment=yes
 #endif
 
 [Languages]
+Name: "chinesesimplified"; MessagesFile: "compiler:Languages\ChineseSimplified.isl"
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
@@ -74,7 +76,7 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 [Files]
 Source: "preserve-windows-cli.ps1"; Flags: dontcopy
 Source: "..\dist\{#BuildDistDirName}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "..\jiuwenswarm\channels\web\frontend\public\logo.ico"; DestDir: "{app}"; DestName: "logo-{#MyAppVersion}.ico"; Flags: ignoreversion
+Source: "..\jiuwenswarm\channels\web\frontend\public\genesis\logo.ico"; DestDir: "{app}"; DestName: "logo-{#MyAppVersion}.ico"; Flags: ignoreversion
 
 [InstallDelete]
 ; Remove application-owned Electron leftovers when replacing an Electron build.
@@ -86,9 +88,9 @@ Filename: "{app}\{#MyAppExeName}"; Parameters: "--desktop-reset-external-cli-con
 Filename: "{app}\{#MyAppExeName}"; Parameters: "--desktop-remove-office-addins"; Flags: runhidden waituntilterminated; RunOnceId: "RemoveOfficeAddins"
 
 [Icons]
-Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\logo-{#MyAppVersion}.ico"
-Name: "{group}\{cm:UninstallProgram,{#MyAppName}}"; Filename: "{uninstallexe}"
-Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon; IconFilename: "{app}\logo-{#MyAppVersion}.ico"
+Name: "{group}\{#MyAppDisplayName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\logo-{#MyAppVersion}.ico"
+Name: "{group}\{cm:UninstallProgram,{#MyAppDisplayName}}"; Filename: "{uninstallexe}"
+Name: "{autodesktop}\{#MyAppDisplayName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon; IconFilename: "{app}\logo-{#MyAppVersion}.ico"
 
 [UninstallDelete]
 ; Remove only application-owned paths that may gain runtime-generated files.
@@ -102,7 +104,7 @@ Type: dirifempty; Name: "{app}"
 [Run]
 ; 通过 Explorer 代启动程序，使安装完成后的启动上下文更接近桌面快捷方式启动
 ; postinstall 在安装向导最后一页显示运行应用复选框，由用户决定是否启动
-Filename: "{win}\explorer.exe"; Parameters: """{app}\{#MyAppExeName}"""; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall
+Filename: "{win}\explorer.exe"; Parameters: """{app}\{#MyAppExeName}"""; Description: "{cm:LaunchProgram,{#StringChange(MyAppDisplayName, '&', '&&')}}"; Flags: nowait postinstall
 
 [Code]
 #include "windows-cli-preservation.iss"
@@ -246,8 +248,8 @@ const
   WebView2DownloadPageUrl = 'https://developer.microsoft.com/microsoft-edge/webview2/';
   // Inno writes the uninstall entry as "<AppId>_is1" under HKLM. The old admin
   // install registers in the 64-bit view; WOW6432Node is checked as a fallback.
-  LegacyUninstallNativeSubkey = 'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{6DC96977-C194-44FE-812D-D4F0B576BD905}_is1';
-  LegacyUninstallWowSubkey = 'SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\{6DC96977-C194-44FE-812D-D4F0B576BD905}_is1';
+  LegacyUninstallNativeSubkey = 'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{A7F3C2D1-8E4B-4F19-9A62-3E8D5B1C4F20}_is1';
+  LegacyUninstallWowSubkey = 'SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\{A7F3C2D1-8E4B-4F19-9A62-3E8D5B1C4F20}_is1';
 
 var
   WebView2DownloadPage: TDownloadWizardPage;
@@ -263,7 +265,7 @@ procedure InitializeWizard;
 begin
   WebView2DownloadPage := CreateDownloadPage(
     'Downloading Microsoft Edge WebView2 Runtime',
-    'You can cancel the download. WorkSwarm installation can still continue.',
+    'You can cancel the download. {#MyAppName} installation can still continue.',
     @WebView2DownloadProgress
   );
   WebView2DownloadPage.ShowBaseNameInsteadOfUrl := True;
@@ -285,13 +287,13 @@ end;
 
 procedure ShowWebView2UnavailableMessage(const Reason: String);
 begin
-  Log(Reason + ' WorkSwarm installation will continue without a usable WebView2 Runtime.');
+  Log(Reason + ' {#MyAppName} installation will continue without a usable WebView2 Runtime.');
   if WizardSilent then
     exit;
 
   MsgBox(
     Reason + #13#10 + #13#10 +
-    '{#MyAppName} 将继续安装。安装完成后 Web 端仍可正常使用；' +
+    '{#MyAppDisplayName} 将继续安装。安装完成后 Web 端仍可正常使用；' +
     '桌面 App 必须安装 Microsoft Edge WebView2 Runtime 才能正常运行。' + #13#10 + #13#10 +
     '可稍后从微软官方页面下载安装：' + #13#10 + WebView2DownloadPageUrl,
     mbError,
@@ -426,7 +428,7 @@ begin
     MsgBox(
       '未检测到可用的 Microsoft Edge WebView2 Runtime。' + #13#10 + #13#10 +
       '安装程序将从微软官方下载约 250 MB 的运行环境，并显示下载进度。' +
-      '下载期间可以取消；如果网络不可用，WorkSwarm 主体安装仍会继续。',
+      '下载期间可以取消；如果网络不可用，{#MyAppDisplayName} 主体安装仍会继续。',
       mbInformation,
       MB_OK
     );

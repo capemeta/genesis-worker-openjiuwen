@@ -95,7 +95,7 @@ def test_write_updates_only_python_runtime_and_static_package_metadata(tmp_path:
     assert 'name = "workswarm-tui"' in tui_pyproject
     assert 'version = "1.2.3.beta4"' in tui_pyproject
     assert "VERSION = '1.2.3.beta4'" in runtime_config
-    assert "DMG_FILENAME = 'WorkSwarm-1.2.3.beta4-macos.dmg'" in runtime_config
+    assert "DMG_FILENAME = 'WorkPal-1.2.3.beta4-macos.dmg'" in runtime_config
 
 
 def test_check_detects_version_drift_before_write(tmp_path: Path) -> None:
@@ -143,9 +143,9 @@ def test_shell_and_batch_values_are_emitted_directly_from_pyproject(tmp_path: Pa
     batch = render_batch(config)
 
     assert "BUILD_VERSION=1.2.3.beta4" in shell
-    assert "BUILD_DMG_FILENAME=WorkSwarm-1.2.3.beta4-macos.dmg" in shell
+    assert "BUILD_DMG_FILENAME=WorkPal-1.2.3.beta4-macos.dmg" in shell
     assert 'set "BUILD_VERSION=1.2.3.beta4"' in batch
-    assert 'set "BUILD_SETUP_FILENAME=WorkSwarm-1.2.3.beta4-windows.exe"' in batch
+    assert 'set "BUILD_SETUP_FILENAME=WorkPal-1.2.3.beta4-windows.exe"' in batch
     assert render_runtime_python(config).count("1.2.3.beta4") >= 4
 
 
@@ -328,7 +328,7 @@ def test_windows_installer_uses_workswarm_upgrade_identity() -> None:
     installer = (PROJECT_ROOT / "scripts/installer.iss").read_text(encoding="utf-8")
 
     assert installer.count("AppId=") == 1
-    assert "AppId={{6DC96977-C194-44FE-812D-D4F0B576BD905}" in installer
+    assert "AppId={{A7F3C2D1-8E4B-4F19-9A62-3E8D5B1C4F20}" in installer
     assert "B8F3A2D1-7E4C-4A9B-8D6F-1C2E3F4A5B6C" not in installer
 
 

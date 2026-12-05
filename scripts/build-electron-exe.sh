@@ -118,7 +118,7 @@ check_arch "$NODE_SRC/bin/node"
 
 cd "$PROJECT_ROOT"
 
-echo "=== WorkSwarm Electron Build (macOS) ==="
+echo "=== $BUILD_DISPLAY_NAME Electron Build (macOS) ==="
 echo "Project root: $PROJECT_ROOT"
 echo "Test: $TEST  FrontendOnly: $FRONTEND_ONLY"
 if [ "$DO_SIGN" = "1" ]; then
@@ -307,11 +307,11 @@ cp "$DESKTOP_DIR/macos_update.cjs" "$APP_DIR/"
 cp "$DESKTOP_DIR/install_macos_update.sh" "$APP_DIR/"
 
 # Copy logo.icns for window icon
-cp "$FRONTEND_DIR/public/logo.icns" "$APP_DIR/logo.icns"
+cp "$FRONTEND_DIR/public/genesis/logo.icns" "$APP_DIR/logo.icns"
 
 # Copy the loading-page logo used by main.cjs in packaged mode.
-if [ -f "$FRONTEND_DIR/public/logo.svg" ]; then
-    cp "$FRONTEND_DIR/public/logo.svg" "$APP_DIR/logo.svg"
+if [ -f "$FRONTEND_DIR/public/genesis/favicon.svg" ]; then
+    cp "$FRONTEND_DIR/public/genesis/favicon.svg" "$APP_DIR/logo.svg"
 fi
 
 # Copy frontend dist
@@ -405,7 +405,7 @@ if [ "$FRONTEND_ONLY" = true ]; then
 fi
 
 # Set app icon (replace Electron's default Info.plist icon)
-ICON_PATH="$FRONTEND_DIR/public/logo.icns"
+ICON_PATH="$FRONTEND_DIR/public/genesis/logo.icns"
 ICON_DST="$ELECTRON_APP_DIR/Electron.app/Contents/Resources/electron.icns"
 if [ ! -f "$ICON_PATH" ]; then
     echo "ERROR: required macOS icon is missing: $ICON_PATH" >&2

@@ -10,6 +10,9 @@ import beeStaticIcon from '../../assets/bee-static.png';
 import {
   DEFAULT_BRAND_NAME, parseColor, readableHighlight, useAppearancePart, useBrandIdentity, welcomeSuffix,
 } from '../../features/webui';
+import {
+  GENESIS_APP_TITLE, GENESIS_BRAND_BADGE, GENESIS_BRAND_NAME, GENESIS_LOGO_URL,
+} from '../../genesis/brandConfig';
 
 export const BEE_ANIMATION_DURATION = 4536;
 
@@ -68,12 +71,33 @@ export function WelcomeHeading({
   const highlight = useHighlightStyle(welcome?.highlight);
   // The second half takes the same colour only when the package asks for the whole line.
   const suffixStyle = welcome?.highlightScope === 'line' ? highlight : undefined;
+  const brandName = identity?.name ?? DEFAULT_BRAND_NAME;
+  const useBrandLockup = !identity?.name && !highlight && brandName === GENESIS_APP_TITLE;
 
   return (
     <>
-      <span className="chat-welcome__heading-highlight" data-testid="chat-panel-welcome-heading-brand"
-        data-variant={highlight ? 'custom' : 'default'} style={highlight}>
-        {identity?.name ?? DEFAULT_BRAND_NAME}
+      <span
+        className="chat-welcome__heading-highlight"
+        data-testid="chat-panel-welcome-heading-brand"
+        data-variant={highlight ? 'custom' : 'default'}
+        data-lockup={useBrandLockup ? 'true' : undefined}
+        style={highlight}
+      >
+        {useBrandLockup ? (
+          <>
+            <img
+              className="chat-welcome__brand-mark"
+              src={GENESIS_LOGO_URL}
+              alt=""
+              aria-hidden="true"
+            />
+            <span className="chat-welcome__brand-parent">{GENESIS_BRAND_NAME} </span>
+            <span className="chat-welcome__brand-dot" aria-hidden="true" />
+            <span className="chat-welcome__brand-product">{GENESIS_BRAND_BADGE}</span>
+          </>
+        ) : (
+          brandName
+        )}
       </span>
       <span data-testid="chat-panel-welcome-heading-suffix" data-variant={suffixStyle ? 'custom' : 'default'}
         style={suffixStyle}>{suffix}</span>

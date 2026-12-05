@@ -1,4 +1,4 @@
-# Copyright (c) Huawei Technologies Co., Ltd. 2026. All rights reserved.
+﻿# Copyright (c) Huawei Technologies Co., Ltd. 2026. All rights reserved.
 # JiuwenSwarm Electron 打包脚本 (Windows)
 # 用法:
 #   正式版:  .\scripts\build-electron-exe.ps1
@@ -537,7 +537,7 @@ $ShellExeName = "$BuildDisplayName.exe"
 # ── Resolve Electron runtime ─────────────────────────────────────────────────
 # The Electron runtime is shipped inside channels/desktop/electron/node_modules
 # after `npm install`. If the user provides -ElectronDir, use that instead.
-Write-Host "=== WorkSwarm Electron Build ===" -ForegroundColor Cyan
+Write-Host "=== $BuildDisplayName Electron Build ===" -ForegroundColor Cyan
 Write-Host "Project root: $ProjectRoot" -ForegroundColor Gray
 Write-Host "Test: $Test  FrontendOnly: $FrontendOnly`n" -ForegroundColor Gray
 
@@ -737,7 +737,11 @@ Write-Host "`n[5/6] Assembling Electron desktop app..." -ForegroundColor Yellow
 
 $ElectronAppDir = Join-Path $ProjectRoot "dist\$BuildDisplayName-Electron"
 if (Test-Path $ElectronAppDir) {
-    Remove-Item $ElectronAppDir -Recurse -Force
+    # Use extended-length path so Windows PowerShell 5.1 can remove payloads > MAX_PATH.
+    & uv run --no-sync python -c "import os, shutil, sys; shutil.rmtree('\\\\?\\' + os.path.abspath(sys.argv[1]))" $ElectronAppDir
+    if ($LASTEXITCODE -ne 0) {
+        throw "Failed to clean previous assembled app directory: $ElectronAppDir"
+    }
 }
 New-Item -ItemType Directory -Path $ElectronAppDir -Force | Out-Null
 
@@ -751,7 +755,7 @@ Remove-Item (Join-Path $ElectronAppDir "resources\default_app.asar") -Force -Err
 Rename-Item (Join-Path $ElectronAppDir "electron.exe") $ShellExeName -Force
 
 # Set the executable icon and Windows version resources before signing.
-$LogoIco = Join-Path $FrontendDir "public\logo.ico"
+$LogoIco = Join-Path $FrontendDir "public\genesis\logo.ico"
 if (-not (Test-Path -LiteralPath $LogoIco -PathType Leaf)) {
     throw "Required Windows icon is missing: $LogoIco"
 }
@@ -812,7 +816,7 @@ Copy-Item -Path (Join-Path $DesktopDir "target_mcp_wrapper.cjs") -Destination $A
 Copy-Item -Path $LogoIco -Destination (Join-Path $AppDir "logo.ico") -Force
 
 # Copy logo.svg for loading page
-$LogoSvg = Join-Path $FrontendDir "public\logo.svg"
+$LogoSvg = Join-Path $FrontendDir "public\genesis\favicon.svg"
 if (Test-Path $LogoSvg) {
     Copy-Item -Path $LogoSvg -Destination (Join-Path $AppDir "logo.svg") -Force
     Write-Host "  Copied logo.svg for loading page" -ForegroundColor Gray
@@ -828,7 +832,12 @@ if (-not $FrontendOnly) {
     Write-Host "  Copying PyInstaller backend..." -ForegroundColor Gray
     $BackendDir = Join-Path $ElectronAppDir "resources\backend"
     New-Item -ItemType Directory -Path $BackendDir -Force | Out-Null
-    Copy-Item -Path (Join-Path $BackendDist "*") -Destination $BackendDir -Recurse -Force
+    # Robocopy handles paths exceeding Windows PowerShell 5.1's 260-char MAX_PATH limit.
+    & robocopy $BackendDist $BackendDir /E /NFL /NDL /NJH /NJS /NC /NS /NP | Out-Null
+    if ($LASTEXITCODE -ge 8) {
+        throw "Failed to copy PyInstaller backend to $BackendDir (robocopy exit code $LASTEXITCODE)."
+    }
+    $global:LASTEXITCODE = 0
 
     # Node/uv 运行时绑进后端 exe 目录（resources\backend），与 Python 独立包
     # （dist\<包名>\runtime\...）同一契约：冻结入口统一在 <后端 exe 目录>\runtime\
@@ -956,7 +965,11 @@ if ($DoSign) {
 if ((-not $FrontendOnly) -and (Test-Truthy $BundleNode)) {
     Write-NodeRuntimeManifest -DistDir $BackendDir
 }
-$TotalSize = [math]::Round((Get-ChildItem $ElectronAppDir -Recurse | Measure-Object -Property Length -Sum).Sum / 1MB, 1)
+$TotalBytes = [double](& uv run --no-sync python -c "import os, sys; root = '\\\\?\\' + os.path.abspath(sys.argv[1]); print(sum(os.path.getsize(os.path.join(r, f)) for r, _, fs in os.walk(root) for f in fs))" $ElectronAppDir)
+if ($LASTEXITCODE -ne 0) {
+    throw "Failed to measure assembled app size: $ElectronAppDir"
+}
+$TotalSize = [math]::Round($TotalBytes / 1MB, 1)
 Write-Host "  Assembled app size: $TotalSize MB" -ForegroundColor Gray
 
 if ($SkipInstaller) {
@@ -996,9 +1009,19 @@ if (Test-Path -LiteralPath $OfficeSchemas -PathType Container) {
     if (-not $OfficeSchemas.StartsWith($PayloadPrefix, [StringComparison]::OrdinalIgnoreCase)) {
         throw "Office schemas are outside the Electron payload: $OfficeSchemas"
     }
-    Add-Type -AssemblyName System.IO.Compression.FileSystem
-    [IO.Compression.ZipFile]::CreateFromDirectory($OfficeSchemas, "$OfficeSchemas.zip")
-    Remove-Item -LiteralPath $OfficeSchemas -Recurse -Force
+    # Zip and remove via Python extended-length paths so Windows PowerShell 5.1 does not trip MAX_PATH.
+    & uv run --no-sync python -c "import os, shutil, sys, zipfile
+src = '\\\\?\\' + os.path.abspath(sys.argv[1])
+dst = '\\\\?\\' + os.path.abspath(sys.argv[1] + '.zip')
+with zipfile.ZipFile(dst, 'w', zipfile.ZIP_DEFLATED) as zf:
+    for root, _, files in os.walk(src):
+        for name in files:
+            full = os.path.join(root, name)
+            zf.write(full, os.path.relpath(full, src))
+shutil.rmtree(src)" $OfficeSchemas
+    if ($LASTEXITCODE -ne 0) {
+        throw "Failed to compress Office schemas directory: $OfficeSchemas"
+    }
 }
 $InnoSupportsLongPaths = Test-InnoSetup7OrNewer -IsccPath $Iscc
 if (-not $InnoSupportsLongPaths) {

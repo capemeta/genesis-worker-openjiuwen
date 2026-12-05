@@ -66,7 +66,7 @@ test('desktop apps use isolated persistent windows without taskbar buttons and w
   await open('two', 'http://localhost:8081/', 'Other');
   assert.equal(created[0].visible, true);
   assert.equal(created[0].options.skipTaskbar, true);
-  assert.equal(created[0].options.title, 'Game · WorkSwarm');
+  assert.equal(created[0].options.title, 'Game · 启元AI WorkPal');
   assert.equal(created[0].options.icon, 'workswarm.ico');
   assert.equal(created[0].options.parent, process.platform === 'win32' ? undefined : owner);
   const prefs = created[0].appView.options.webPreferences;
@@ -76,7 +76,7 @@ test('desktop apps use isolated persistent windows without taskbar buttons and w
   assert.equal(prefs.sandbox, true);
   assert.equal(prefs.preload, undefined);
   created[0].webContents.emit('page-title-updated', {}, 'Page');
-  assert.equal(created[0].options.title, 'Game · WorkSwarm');
+  assert.equal(created[0].options.title, 'Game · 启元AI WorkPal');
   assert.equal(owner.listenerCount('closed'), 1);
 });
 

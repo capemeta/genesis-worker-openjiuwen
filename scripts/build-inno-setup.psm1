@@ -59,10 +59,10 @@ function Install-InnoSetup7 {
             )
         }
 
-        Write-Host "Installing Inno Setup $Version (silent)..." -ForegroundColor Yellow
+        Write-Host "Installing Inno Setup $Version (silent, current user)..." -ForegroundColor Yellow
         $InstallProcess = Start-Process `
             -FilePath $InstallerPath `
-            -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/SP-" `
+            -ArgumentList "/CURRENTUSER","/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/SP-" `
             -Wait `
             -PassThru `
             -NoNewWindow

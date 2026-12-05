@@ -799,18 +799,20 @@
 
 /* ==========================================================================
    Welcome Heading — Unified 2-Line Hierarchy (Work / Code / Design)
-   Line 1: Calm brand anchor; Line 2: Bold mode slogan (+ optional project pill).
+   Line 1: Frameless Genesis brand lockup (logo + ink parent + blue-cyan gradient WorkPal);
+   Line 2: Bold mode slogan (+ optional project pill).
    ========================================================================== */
 
 :root[data-theme='genesis'] .chat-welcome:not(.chat-welcome--group-create) .chat-welcome__heading {
   align-items: center;
-  row-gap: 5px;
+  row-gap: 10px;
   column-gap: 10px;
-  margin: 0 0 18px 0;
+  margin: 0 0 22px 0;
   font-size: 30px;
   font-weight: 700;
-  line-height: 1.32;
-  letter-spacing: -0.02em;
+  line-height: 1.3;
+  letter-spacing: -0.022em;
+  color: var(--color-text-strong);
 }
 
 :root[data-theme='genesis']
@@ -819,16 +821,73 @@
   .chat-welcome__heading-highlight {
   flex: 0 0 100%;
   font-size: 20px;
-  font-weight: 600;
-  line-height: 1.35;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+  color: var(--color-welcome-brand-parent);
+}
+
+:root[data-theme='genesis']
+  .chat-welcome:not(.chat-welcome--group-create)
+  .chat-welcome__heading
+  .chat-welcome__heading-highlight[data-lockup='true'] {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  line-height: 1;
+}
+
+:root[data-theme='genesis'] .chat-welcome__brand-mark {
+  display: block;
+  width: 24px;
+  height: 24px;
+  margin-left: -2px;
+  flex-shrink: 0;
+  object-fit: contain;
+  filter: var(--effect-welcome-brand-mark-shadow);
+}
+
+:root[data-theme='genesis'] .chat-welcome__brand-parent {
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+  color: var(--color-welcome-brand-parent);
+}
+
+:root[data-theme='genesis'] .chat-welcome__brand-dot {
+  display: inline-block;
+  width: 4px;
+  height: 4px;
+  margin: 0 1px;
+  border-radius: 9999px;
+  background: var(--color-welcome-brand-separator);
+  flex-shrink: 0;
+}
+
+:root[data-theme='genesis'] .chat-welcome__brand-product {
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.25;
   letter-spacing: -0.01em;
-  color: var(--color-text-secondary);
+  background: linear-gradient(
+    100deg,
+    var(--color-welcome-brand-product-start) 0%,
+    var(--color-welcome-brand-product-mid) 45%,
+    var(--color-welcome-brand-product-end) 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
 }
 
 @media (max-width: 930px) {
   :root[data-theme='genesis'] .chat-welcome:not(.chat-welcome--group-create) .chat-welcome__heading {
+    row-gap: 8px;
+    margin-bottom: 16px;
     font-size: 24px;
-    line-height: 1.32;
+    line-height: 1.3;
   }
 
   :root[data-theme='genesis']
@@ -836,5 +895,21 @@
     .chat-welcome__heading
     .chat-welcome__heading-highlight {
     font-size: 16px;
+  }
+
+  :root[data-theme='genesis'] .chat-welcome__brand-mark {
+    width: 20px;
+    height: 20px;
+    margin-left: -1px;
+  }
+
+  :root[data-theme='genesis'] .chat-welcome__brand-parent,
+  :root[data-theme='genesis'] .chat-welcome__brand-product {
+    font-size: 16px;
+  }
+
+  :root[data-theme='genesis'] .chat-welcome__brand-dot {
+    width: 3.5px;
+    height: 3.5px;
   }
 }

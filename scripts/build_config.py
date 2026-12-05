@@ -60,7 +60,7 @@ class ProductNames:
 
 PRODUCT_NAMES: Mapping[str, ProductNames] = {
     "workswarm": ProductNames(
-        display_name="WorkSwarm",
+        display_name="WorkPal",
         executable_name="workswarm",
         bundle_identifier="com.workswarm.desktop",
         error_log_name="workswarm_exe_error.log",

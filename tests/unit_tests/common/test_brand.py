@@ -36,13 +36,13 @@ def test_brand_defaults_and_language_resolution(monkeypatch) -> None:
 
 
 def test_brand_env_overrides(monkeypatch) -> None:
-    monkeypatch.setenv("GENESIS_PRODUCT_NAME_ZH", "自定义Worker")
-    monkeypatch.setenv("GENESIS_PRODUCT_NAME_EN", "Custom Worker")
+    monkeypatch.setenv("GENESIS_PRODUCT_NAME_ZH", "自定义WorkPal")
+    monkeypatch.setenv("GENESIS_PRODUCT_NAME_EN", "Custom WorkPal")
     monkeypatch.setenv("GENESIS_BRAND_FAMILY_ZH", "自定义品牌")
     monkeypatch.setenv("GENESIS_BRAND_FAMILY_EN", "Custom Brand")
 
-    assert get_product_name("cn") == "自定义Worker"
-    assert get_product_name("en") == "Custom Worker"
+    assert get_product_name("cn") == "自定义WorkPal"
+    assert get_product_name("en") == "Custom WorkPal"
     assert get_brand_family("cn") == "自定义品牌"
     assert get_brand_family("en") == "Custom Brand"
 

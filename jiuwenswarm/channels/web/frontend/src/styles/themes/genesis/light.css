@@ -419,5 +419,13 @@
   --color-dock-hint-badge-surface: rgba(37, 99, 235, 0.09);
   --color-dock-hint-badge-text: #3b5998;
   --effect-dock-hint-shadow: 0 6px 16px rgba(15, 23, 42, 0.08);
+
+  /* Welcome brand lockup (logo mark + parent brand + gradient product mark) */
+  --color-welcome-brand-parent: #0f172a;
+  --color-welcome-brand-separator: #93c5fd;
+  --color-welcome-brand-product-start: #1d4ed8;
+  --color-welcome-brand-product-mid: #2563eb;
+  --color-welcome-brand-product-end: #0284c7;
+  --effect-welcome-brand-mark-shadow: drop-shadow(0 2px 5px rgba(37, 99, 235, 0.16));
   color-scheme: light;
 }

@@ -31,7 +31,7 @@ def get_curated_marketplace_root() -> Path:
     override = os.environ.get(ENV_LOCAL_MARKETPLACE_DIR, "").strip()
     if override:
         return Path(override).expanduser().resolve()
-    return (Path(__file__).resolve().parent.parent / "resources" / "worker_marketplace").resolve()
+    return (Path(__file__).resolve().parent.parent / "resources" / "workpal_marketplace").resolve()
 
 
 def _validate_skill_id(skill_id: str) -> str:

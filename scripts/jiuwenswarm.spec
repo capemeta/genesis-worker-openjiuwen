@@ -379,7 +379,6 @@ excludes = [
     # into every Front/Worker/MCP process. Runtime CFFI wheels stay collected.
     "setuptools",
     "_distutils_hack",
-    "distutils",
     "pkg_resources",
     # External CLI SDKs and their native executables are optional runtimes.
     # Frozen Windows builds install verified wheels under the application directory on demand.
@@ -393,6 +392,11 @@ excludes = [
     "mock",
     "coverage",
 ]
+if sys.version_info < (3, 12):
+    # Python 3.12+ removed stdlib distutils; PyInstaller's hook-distutils.py
+    # aliases distutils -> setuptools._distutils and crashes if "distutils" is
+    # already an ExcludedModule. Excluding "setuptools" already excludes it.
+    excludes.append("distutils")
 if sys.platform in ("darwin", "win32"):
     hiddenimports += collect_submodules("computer_use") + collect_submodules("computer_use_mcp")
     hiddenimports += collect_submodules("computer_use_agent")
@@ -403,7 +407,7 @@ mcp_entry_script = os.path.join(project_root, "scripts", "openjiuwen_team_mcp_ex
 
 # 图标路径（Windows 用 .ico，macOS 用 .icns）
 icon_path = os.path.join(
-    project_root, "jiuwenswarm", "channels", "web", "frontend", "public",
+    project_root, "jiuwenswarm", "channels", "web", "frontend", "public", "genesis",
     "logo.ico" if sys.platform == "win32" else "logo.icns",
 )
 

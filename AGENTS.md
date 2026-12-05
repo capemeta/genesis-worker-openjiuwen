@@ -119,9 +119,20 @@ python .agents/skills/jw-design/scripts/sync_documents.py --document <本次新�
 这项同步是写作收尾，不安装 watcher/Git hook，不授权提交；检视阶段保持候选只读。转测资料继续由 jw-testing 独立管理，不进入正式索引。
 
 
-## 二次开发自定义文档约定（genesis WorkPal）
+## 二次开发代码与文档隔离约定（genesis WorkPal）
 
-- **存放目录**：本项目（`genesis-worker-openjiuwen`）二次开发过程中沉淀的自有项目文档、协作规范、运维与环境指南等（不属于 `.agents/agent-docs/` 下 D/F/B/S 研发过程资产的文档），统一放入 `docs/worker/`，不要混入上游 `docs/zh/` 或 `docs/en/`，以减少后续同步官方更新时的冲突。
-- **命名规范**：`docs/worker/` 下的文档统一使用**中文文件名**，并以当前日期（`YYYY-MM-DD`）结尾，例如 `docs/worker/Git协作与官方同步指南_2026-11-30.md`。
-- **引用同步**：移动或更新 `docs/worker/` 下的文档时，同步检查并更新 `README.md`、`README_CN.md` 等入口文件中的对应链接。
+为降低后续同步上游（`openJiuwen-ai/jiuwenswarm`）更新时的合并冲突，二次开发默认遵循**隔离优先、务实权衡**原则：
+
+### 代码隔离
+
+- **前端代码**：二次开发的新增组件、页面、状态管理、样式与工具函数，优先隔离在 `jiuwenswarm/channels/web/frontend/src/genesis/` 下（静态资源放 `jiuwenswarm/channels/web/frontend/public/genesis/`）。
+- **后端代码**：二次开发的独立业务模块优先放在 `jiuwenswarm/genesis_<module>/`（沿用现有 `genesis_auth`、`genesis_library`、`genesis_models`、`genesis_skills` 命名）。
+- **上游文件接入方式**：在上游原有文件中尽量采用轻量插槽、注册入口或钩子调用，将核心业务实现收口到 `genesis` 隔离目录中。
+- **务实例外（不强求机械隔离）**：隔离是为了降低冲突与维护成本，而非制造别扭的绕路设计。若某项改动直接修改上游原有文件在架构上更自然、更符合工程最佳实践，强行抽到 `genesis` 目录反而增加复杂度或不合理耦合时，可以直接修改上游文件；改动时保持范围聚焦、边界清晰，避免无关扩散即可。
+
+### 自定义文档
+
+- **存放目录**：本项目（`genesis-workpal`）二次开发过程中沉淀的自有项目文档、协作规范、运维与环境指南等（不属于 `.agents/agent-docs/` 下 D/F/B/S 研发过程资产的文档），统一放入 `docs/workpal/`，不要混入上游 `docs/zh/` 或 `docs/en/`，以减少后续同步官方更新时的冲突。
+- **命名规范**：`docs/workpal/` 下的文档统一使用**中文文件名**，并以当前日期（`YYYY-MM-DD`）结尾，例如 `docs/workpal/Git协作与官方同步指南_2026-11-30.md`。
+- **引用同步**：移动或更新 `docs/workpal/` 下的文档时，同步检查并更新 `README.md`、`README_CN.md` 等入口文件中的对应链接。
 

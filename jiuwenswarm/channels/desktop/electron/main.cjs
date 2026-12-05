@@ -1115,11 +1115,14 @@ function resolveLogoSvg() {
 }
 
 function resolveIconPath() {
-  const bundledIcon = path.join(__dirname, process.platform === 'win32' ? 'logo.ico' : 'logo.icns');
+  const iconFile = process.platform === 'win32' ? 'logo.ico' : 'logo.icns';
+  const bundledIcon = path.join(__dirname, iconFile);
   if (fsSync.existsSync(bundledIcon)) return bundledIcon;
-  const publicIcon = path.join(__dirname, '..', '..', 'web', 'frontend', 'public', process.platform === 'win32' ? 'logo.ico' : 'logo.icns');
+  const genesisIcon = path.join(__dirname, '..', '..', 'web', 'frontend', 'public', 'genesis', iconFile);
+  if (fsSync.existsSync(genesisIcon)) return genesisIcon;
+  const publicIcon = path.join(__dirname, '..', '..', 'web', 'frontend', 'public', iconFile);
   if (fsSync.existsSync(publicIcon)) return publicIcon;
-  const fallback = path.join(__dirname, '..', '..', 'web', 'frontend', 'public', 'logo.ico');
+  const fallback = path.join(__dirname, '..', '..', 'web', 'frontend', 'public', 'genesis', 'logo.ico');
   return fsSync.existsSync(fallback) ? fallback : undefined;
 }
 
@@ -1139,7 +1142,7 @@ function ensureTray() {
   if (!iconPath) return false;
   try {
     tray = new Tray(iconPath);
-    tray.setToolTip('WorkSwarm');
+    tray.setToolTip('启元AI WorkPal');
     tray.setContextMenu(Menu.buildFromTemplate([
       { label: '显示并最大化', click: showAndMaximizeMainWindow },
       { type: 'separator' },
@@ -1176,7 +1179,7 @@ async function promptCloseAction() {
     minimizable: false,
     maximizable: false,
     autoHideMenuBar: true,
-    title: '关闭 WorkSwarm',
+    title: '关闭 启元AI WorkPal',
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
   const html = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="color-scheme" content="light dark"><style>
@@ -1236,87 +1239,311 @@ async function handleMainWindowCloseRequest() {
 }
 
 function loadingHtml() {
-  const logoSvg = resolveLogoSvg();
-  const loadingHtml = `<!DOCTYPE html>
+  const html = `<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
+:root{
+  --bg-canvas:#f7fafe;--bg-radial-center:#ffffff;--bg-radial-edge:#eef4fc;
+  --ink-strong:#0f172a;--ink-primary:#1e293b;--ink-secondary:#475569;--ink-muted:#64748b;
+  --brand-primary:#2563eb;--brand-soft:#eaf2ff;--brand-border:rgba(37,99,235,.16);
+  --aura-1:rgba(96,165,250,.17);--aura-2:rgba(56,189,248,.12);--aura-3:rgba(99,102,241,.08);
+  --dot-grid:rgba(37,99,235,.085);
+  --font-sans:'PingFang SC','HarmonyOS Sans SC','Microsoft YaHei UI',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+}
 *{margin:0;padding:0;box-sizing:border-box}
-html,body{width:100%;height:100%;overflow:hidden;
-background:radial-gradient(circle at 50% 34%,#16254a 0%,#0b1222 72%);
-font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','Segoe UI',Roboto,sans-serif;
-color:#e2e8f0;display:flex;align-items:center;justify-content:center}
-.root{display:flex;flex-direction:column;align-items:center;gap:26px;padding:40px}
-.logo{width:72px;height:72px;border-radius:18px;
-background:rgba(37,99,235,.14);border:1px solid rgba(96,165,250,.28);
-display:flex;align-items:center;justify-content:center;
-box-shadow:0 12px 32px rgba(37,99,235,.32)}
-.logo svg,.logo img{width:64px;height:64px;border-radius:14px;object-fit:contain}
+html,body{width:100%;height:100%;overflow:hidden;background:var(--bg-canvas);
+  font-family:var(--font-sans);color:var(--ink-primary);-webkit-font-smoothing:antialiased;user-select:none}
+.stage{position:relative;width:100%;height:100%;display:flex;align-items:center;justify-content:center;
+  background:radial-gradient(ellipse 74% 68% at 50% 42%,var(--bg-radial-center) 0%,var(--bg-canvas) 58%,var(--bg-radial-edge) 100%)}
+.dot-field{position:absolute;inset:0;background-image:radial-gradient(circle,var(--dot-grid) 1.15px,transparent 1.15px);
+  background-size:26px 26px;pointer-events:none;
+  -webkit-mask-image:radial-gradient(ellipse 56% 52% at 50% 44%,rgba(0,0,0,.9) 0%,rgba(0,0,0,.25) 55%,transparent 86%);
+  mask-image:radial-gradient(ellipse 56% 52% at 50% 44%,rgba(0,0,0,.9) 0%,rgba(0,0,0,.25) 55%,transparent 86%)}
+.ambient-layer{position:absolute;inset:-12%;pointer-events:none;overflow:hidden;will-change:transform;
+  transition:transform .65s cubic-bezier(.22,1,.36,1)}
+.aura{position:absolute;border-radius:50%;filter:blur(78px);will-change:transform,opacity}
+.aura--one{width:560px;height:560px;top:12%;left:24%;background:radial-gradient(circle,var(--aura-1) 0%,transparent 70%);
+  animation:driftA 16s ease-in-out infinite alternate}
+.aura--two{width:500px;height:500px;bottom:8%;right:20%;background:radial-gradient(circle,var(--aura-2) 0%,transparent 70%);
+  animation:driftB 19s ease-in-out infinite alternate}
+.aura--three{width:420px;height:420px;top:26%;right:28%;background:radial-gradient(circle,var(--aura-3) 0%,transparent 72%);
+  animation:driftC 14s ease-in-out infinite alternate}
+@keyframes driftA{0%{transform:translate3d(0,0,0) scale(1);opacity:.85}100%{transform:translate3d(54px,32px,0) scale(1.14);opacity:1}}
+@keyframes driftB{0%{transform:translate3d(0,0,0) scale(1.06);opacity:.78}100%{transform:translate3d(-48px,-36px,0) scale(.94);opacity:1}}
+@keyframes driftC{0%{transform:translate3d(0,0,0) scale(.92);opacity:.65}100%{transform:translate3d(-32px,44px,0) scale(1.12);opacity:.95}}
+#swarm-canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.root{position:relative;z-index:2;width:min(680px,calc(100% - 48px));display:flex;flex-direction:column;align-items:center;text-align:center}
+.reveal-seq>*{opacity:0;transform:translateY(12px);animation:riseIn .7s cubic-bezier(.16,1,.3,1) forwards}
+.reveal-seq>*:nth-child(1){animation-delay:.04s}
+.reveal-seq>*:nth-child(2){animation-delay:.14s}
+.reveal-seq>*:nth-child(3){animation-delay:.24s}
+.reveal-seq>*:nth-child(4){animation-delay:.34s}
+@keyframes riseIn{to{opacity:1;transform:translateY(0)}}
+.emblem-stage{position:relative;width:220px;height:220px;display:flex;align-items:center;justify-content:center;margin-bottom:14px}
+.ripple-ring{position:absolute;width:106px;height:106px;border-radius:50%;border:1.25px solid rgba(59,130,246,.32);
+  background:radial-gradient(circle,rgba(147,197,253,.08) 0%,transparent 68%);opacity:0;
+  animation:genesisRipple 3.9s cubic-bezier(.22,.61,.36,1) infinite;pointer-events:none}
+.ripple-ring:nth-child(2){animation-delay:1.3s}
+.ripple-ring:nth-child(3){animation-delay:2.6s}
+@keyframes genesisRipple{0%{transform:scale(.86);opacity:0}18%{opacity:.65}100%{transform:scale(2.08);opacity:0}}
+.orbit-svg{position:absolute;inset:0;width:220px;height:220px;overflow:visible;pointer-events:none}
+.orbit-group--outer{transform-origin:110px 110px;animation:spinCW 13.5s linear infinite}
+.orbit-group--inner{transform-origin:110px 110px;animation:spinCCW 18.5s linear infinite}
+.orbit-group--accent{transform-origin:110px 110px;animation:spinCW 9.5s linear infinite}
+@keyframes spinCW{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+@keyframes spinCCW{from{transform:rotate(360deg)}to{transform:rotate(0deg)}}
+.medallion{position:relative;width:96px;height:96px;border-radius:50%;padding:6px;
+  background:linear-gradient(155deg,rgba(255,255,255,.98) 0%,rgba(238,246,255,.92) 100%);
+  border:1px solid rgba(255,255,255,.95);
+  box-shadow:0 18px 40px -6px rgba(37,99,235,.18),0 6px 16px -4px rgba(15,23,42,.08),inset 0 1px 1px #fff;
+  display:flex;align-items:center;justify-content:center;overflow:hidden;
+  animation:emblemFloat 5.2s ease-in-out infinite}
+@keyframes emblemFloat{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-3px) scale(1.018)}}
+.medallion::after{content:'';position:absolute;inset:-25%;
+  background:linear-gradient(115deg,transparent 34%,rgba(255,255,255,.62) 48%,rgba(255,255,255,.08) 56%,transparent 66%);
+  transform:translateX(-115%) rotate(8deg);animation:glassSheen 4.8s cubic-bezier(.4,0,.2,1) infinite;pointer-events:none}
+@keyframes glassSheen{0%,58%{transform:translateX(-120%) rotate(8deg)}100%{transform:translateX(130%) rotate(8deg)}}
+.genesis-logo{width:82px;height:82px;display:block}
+.genesis-logo .ring-1{transform-origin:0 0;animation:ringBreath 4.2s ease-in-out infinite}
+.genesis-logo .ring-2{transform-origin:0 0;animation:ringBreath 4.2s ease-in-out .22s infinite}
+.genesis-logo .ring-3{transform-origin:0 0;animation:ringBreath 4.2s ease-in-out .44s infinite}
+.genesis-logo .ring-4{transform-origin:0 0;animation:ringBreath 4.2s ease-in-out .66s infinite}
+@keyframes ringBreath{0%,100%{transform:scale(1)}50%{transform:scale(1.032)}}
+.brand-block{display:flex;flex-direction:column;align-items:center;gap:8px;margin-bottom:28px}
 .brand-row{display:flex;align-items:center;gap:10px}
-.app-name{font-size:24px;font-weight:700;letter-spacing:-.2px;color:#f8fafc}
-.brand-badge{font-size:11px;font-weight:600;letter-spacing:.08em;padding:3px 9px;border-radius:9999px;
-background:rgba(59,130,246,.22);color:#93c5fd;border:1px solid rgba(96,165,250,.35)}
-.spinner{width:32px;height:32px;border:3px solid rgba(148,163,184,.2);
-border-top-color:#3b82f6;border-radius:50%;animation:spin 1.2s linear infinite}
-@keyframes spin{to{transform:rotate(360deg)}}
-.tip-area{margin-top:6px;text-align:center;min-height:60px;
-display:flex;flex-direction:column;align-items:center;gap:8px}
-.tip-label{font-size:12px;letter-spacing:1.2px;color:#64748b}
-.tip-text{font-size:13px;color:#cbd5e1;max-width:340px;line-height:1.6;
-transition:opacity .4s ease,transform .4s ease}
-.tip-text.fade-out{opacity:0;transform:translateY(-8px)}
-.tip-text.fade-in{opacity:1;transform:translateY(0)}
-.dots{display:flex;gap:5px;justify-content:center}
-.dot{width:5px;height:5px;border-radius:50%;background:#334155}
-.dot.active{background:#3b82f6;animation:pulse 1.2s ease infinite}
-@keyframes pulse{0%,100%{opacity:.45}50%{opacity:1}}
+.app-name{font-size:28px;font-weight:700;letter-spacing:-.02em;color:var(--ink-strong);line-height:1.2}
+.brand-badge{font-size:12px;font-weight:600;letter-spacing:.02em;padding:3.5px 10px;border-radius:9999px;
+  background:var(--brand-soft);color:var(--brand-primary);border:1px solid var(--brand-border);
+  box-shadow:0 1px 2px rgba(37,99,235,.06)}
+.brand-subtitle{font-size:13.5px;font-weight:450;letter-spacing:.04em;color:var(--ink-muted)}
+.progress-group{display:flex;flex-direction:column;align-items:center;gap:12px;margin-bottom:30px}
+.progress-rail{position:relative;width:224px;height:4px;border-radius:9999px;background:#e4edf9;overflow:hidden;
+  box-shadow:inset 0 1px 1px rgba(15,23,42,.04)}
+.progress-beam{position:absolute;top:0;left:0;width:44%;height:100%;border-radius:9999px;
+  background:linear-gradient(90deg,rgba(37,99,235,.15) 0%,#2563eb 48%,#38bdf8 86%,rgba(56,189,248,.2) 100%);
+  animation:beamSlide 1.85s cubic-bezier(.45,.05,.55,.95) infinite}
+@keyframes beamSlide{0%{transform:translateX(-115%)}100%{transform:translateX(255%)}}
+.status-pill{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;color:var(--ink-muted);letter-spacing:.02em}
+.status-dot{position:relative;width:7px;height:7px;border-radius:50%;background:var(--brand-primary)}
+.status-dot::after{content:'';position:absolute;inset:-4px;border-radius:50%;background:rgba(37,99,235,.26);
+  animation:dotPing 1.8s cubic-bezier(0,0,.2,1) infinite}
+@keyframes dotPing{0%{transform:scale(.65);opacity:.9}80%,100%{transform:scale(2);opacity:0}}
+.insight-zone{width:min(460px,100%);display:flex;flex-direction:column;align-items:center;gap:14px}
+.insight-viewport{width:100%;min-height:54px;padding:12px 20px;border-radius:14px;
+  background:rgba(255,255,255,.72);border:1px solid rgba(226,236,248,.95);
+  box-shadow:0 4px 18px rgba(15,23,42,.035),inset 0 1px 0 rgba(255,255,255,.9);
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  display:flex;align-items:center;justify-content:center}
+.tip-content{display:flex;flex-direction:column;align-items:center;gap:3px;
+  transition:opacity .36s cubic-bezier(.22,1,.36,1),transform .36s cubic-bezier(.22,1,.36,1)}
+.tip-content.fade-out{opacity:0;transform:translateY(-7px)}
+.tip-content.fade-in{opacity:1;transform:translateY(0)}
+.tip-heading{font-size:13.5px;font-weight:600;color:var(--ink-primary);line-height:1.4}
+.tip-desc{font-size:13px;color:var(--ink-secondary);line-height:1.55}
+.dots{display:flex;align-items:center;gap:6px}
+.dot-btn{position:relative;height:5px;width:6px;border:0;padding:0;border-radius:9999px;background:#cbd5e1;
+  cursor:pointer;overflow:hidden;transition:width .32s cubic-bezier(.22,1,.36,1),background-color .25s ease}
+.dot-btn:hover{background:#94a3b8}
+.dot-btn.active{width:26px;background:#dbeafe}
+.dot-btn.active::after{content:'';position:absolute;inset:0;border-radius:9999px;background:var(--brand-primary);
+  transform-origin:left center;animation:dotFill 3.8s linear forwards}
+@keyframes dotFill{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+.dot-btn:focus-visible{outline:2px solid var(--brand-primary);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){
+  .aura,.ripple-ring,.orbit-group--outer,.orbit-group--inner,.orbit-group--accent,.medallion,.medallion::after,
+  .genesis-logo .ring-1,.genesis-logo .ring-2,.genesis-logo .ring-3,.genesis-logo .ring-4,.status-dot::after{animation:none!important}
+  .reveal-seq>*{animation:none!important;opacity:1!important;transform:none!important}
+  .progress-beam{animation-duration:3.6s}
+}
 </style>
 </head>
 <body>
-<div class="root">
-<div class="logo">${logoSvg}</div>
-<div class="brand-row"><div class="app-name">启元AI</div><span class="brand-badge">WorkPal</span></div>
-<div class="spinner"></div>
-<div class="tip-area">
-    <div class="tip-label">启元智能 AI Agent 协同工作台</div>
-    <div class="tip-text" id="tip"></div>
-</div>
-<div class="dots" id="dots"></div>
-<div class="tip-label" style="margin-top:12px">服务启动加载中</div>
+<div class="stage">
+  <div class="dot-field" aria-hidden="true"></div>
+  <div class="ambient-layer" id="ambient-layer" aria-hidden="true">
+    <div class="aura aura--one"></div>
+    <div class="aura aura--two"></div>
+    <div class="aura aura--three"></div>
+  </div>
+  <canvas id="swarm-canvas" aria-hidden="true"></canvas>
+  <main class="root reveal-seq" aria-live="polite">
+    <div class="emblem-stage" aria-hidden="true">
+      <span class="ripple-ring"></span>
+      <span class="ripple-ring"></span>
+      <span class="ripple-ring"></span>
+      <svg class="orbit-svg" viewBox="0 0 220 220" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="cometBlue" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stop-color="#2563EB" stop-opacity="0"/>
+            <stop offset="68%" stop-color="#60A5FA" stop-opacity=".55"/>
+            <stop offset="100%" stop-color="#2563EB" stop-opacity=".95"/>
+          </linearGradient>
+          <linearGradient id="cometCyan" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#0EA5E9" stop-opacity="0"/>
+            <stop offset="100%" stop-color="#0EA5E9" stop-opacity=".85"/>
+          </linearGradient>
+          <filter id="nodeGlow" x="-60%" y="-60%" width="220%" height="220%">
+            <feGaussianBlur stdDeviation="2.5" result="blur"/>
+            <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+        </defs>
+        <circle cx="110" cy="110" r="88" stroke="rgba(37,99,235,.13)" stroke-width="1"/>
+        <circle cx="110" cy="110" r="68" stroke="rgba(14,165,233,.18)" stroke-width="1" stroke-dasharray="3 6"/>
+        <g class="orbit-group--outer">
+          <path d="M 110 22 A 88 88 0 0 1 186.2 66" stroke="url(#cometBlue)" stroke-width="1.8" stroke-linecap="round"/>
+          <circle cx="186.2" cy="66" r="4.2" fill="#2563EB" stroke="#FFFFFF" stroke-width="2" filter="url(#nodeGlow)"/>
+          <circle cx="33.8" cy="154" r="3.6" fill="#6366F1" stroke="#FFFFFF" stroke-width="1.8" filter="url(#nodeGlow)"/>
+        </g>
+        <g class="orbit-group--inner">
+          <path d="M 110 178 A 68 68 0 0 1 51.1 144" stroke="url(#cometCyan)" stroke-width="1.6" stroke-linecap="round"/>
+          <circle cx="51.1" cy="144" r="3.6" fill="#0EA5E9" stroke="#FFFFFF" stroke-width="1.8" filter="url(#nodeGlow)"/>
+        </g>
+        <g class="orbit-group--accent">
+          <path d="M 110 56 A 54 54 0 0 1 156.8 83" stroke="rgba(37,99,235,.32)" stroke-width="1.4" stroke-linecap="round"/>
+        </g>
+      </svg>
+      <div class="medallion">
+        <svg class="genesis-logo" viewBox="-64 -64 128 128" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="启元AI Logo">
+          <circle class="ring-1" cx="0" cy="0" r="56" fill="#D8EEFF"/>
+          <circle class="ring-2" cx="0" cy="0" r="45.5" fill="#A8D0F8"/>
+          <circle class="ring-3" cx="0" cy="0" r="35" fill="#6AAEE8"/>
+          <circle class="ring-4" cx="0" cy="0" r="24.5" fill="#2E7DD8"/>
+          <circle cx="0" cy="0" r="14" fill="#0A50B8"/>
+          <circle cx="0" cy="0" r="5" fill="#082E80"/>
+          <path d="M -39,-39 A 55,55 0 0,1 39,-39" fill="none" stroke="#F0F8FF" stroke-width="1.1" stroke-linecap="round" opacity=".95"/>
+          <text x="0" y="10" text-anchor="middle" font-family="Georgia,'Times New Roman',serif" font-size="48" font-weight="400" fill="#FFFFFF">G</text>
+        </svg>
+      </div>
+    </div>
+    <div class="brand-block">
+      <div class="brand-row"><h1 class="app-name">启元AI</h1><span class="brand-badge">WorkPal</span></div>
+      <p class="brand-subtitle">启元智能 AI Agent 协同工作台</p>
+    </div>
+    <div class="progress-group">
+      <div class="progress-rail" role="progressbar" aria-label="正在启动服务"><div class="progress-beam"></div></div>
+      <div class="status-pill"><span class="status-dot" aria-hidden="true"></span><span>服务启动加载中</span></div>
+    </div>
+    <div class="insight-zone">
+      <div class="insight-viewport">
+        <div class="tip-content fade-in" id="tip-content">
+          <div class="tip-heading" id="tip-heading"></div>
+          <div class="tip-desc" id="tip-desc"></div>
+        </div>
+      </div>
+      <div class="dots" id="dots" role="tablist" aria-label="功能介绍"></div>
+    </div>
+  </main>
 </div>
 <script>
+(()=>{
 const tips=[
-"多智能体协作 —— 编排多个专业 Agent 协同工作，群体智能涌现",
-"多端接入 —— 支持 Web、飞书、钉钉、Telegram 等多种交互方式",
-"贴身任务管家 —— 精准理解析复杂指令，智能排期，有条不紊完成任务",
-"自主演进 —— 根据你的反馈自动调整技能，持续进化，越用越懂你"
+  {title:'多智能体协作',desc:'编排多个专业 Agent 协同工作，群体智能自然涌现'},
+  {title:'多端无缝接入',desc:'支持 Web、飞书、钉钉、Telegram 等多种交互方式'},
+  {title:'贴身任务管家',desc:'精准理解复杂指令，智能排期，有条不紊完成任务'},
+  {title:'自主持续演进',desc:'根据你的反馈自动调整技能，持续进化，越用越懂你'}
 ];
-let idx=0;
-const el=document.getElementById('tip');
+const tipContent=document.getElementById('tip-content');
+const tipHeading=document.getElementById('tip-heading');
+const tipDesc=document.getElementById('tip-desc');
 const dotsEl=document.getElementById('dots');
-tips.forEach((_,i)=>{
-const d=document.createElement('div');
-d.className='dot'+(i===0?' active':'');
-dotsEl.appendChild(d);
-});
-function showTip(){
-const dots=dotsEl.children;
-for(let i=0;i<dots.length;i++) dots[i].className='dot'+(i===idx?' active':'');
-el.className='tip-text fade-out';
-setTimeout(()=>{
-    el.textContent=tips[idx];
-    el.className='tip-text fade-in';
-},400);
-idx=(idx+1)%tips.length;
+let idx=0,tipTimer=null;
+function renderDots(){
+  dotsEl.innerHTML='';
+  tips.forEach((t,i)=>{
+    const b=document.createElement('button');
+    b.type='button';
+    b.className='dot-btn'+(i===idx?' active':'');
+    b.setAttribute('aria-label',t.title);
+    b.addEventListener('click',()=>showTip(i,true));
+    dotsEl.appendChild(b);
+  });
 }
-showTip();
-setInterval(showTip,3500);
+function resetTipInterval(){
+  if(tipTimer) clearInterval(tipTimer);
+  tipTimer=setInterval(()=>showTip((idx+1)%tips.length,false),3800);
+}
+function showTip(next,immediate){
+  idx=next%tips.length;
+  const apply=()=>{
+    tipHeading.textContent=tips[idx].title;
+    tipDesc.textContent=tips[idx].desc;
+    tipContent.className='tip-content fade-in';
+    renderDots();
+  };
+  if(immediate){apply();resetTipInterval();return;}
+  tipContent.className='tip-content fade-out';
+  setTimeout(apply,240);
+}
+showTip(0,true);
+
+const canvas=document.getElementById('swarm-canvas');
+const ctx=canvas.getContext('2d');
+const reduceMotion=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+let width=0,height=0,particles=[],pointer={x:-9999,y:-9999};
+function resizeCanvas(){
+  width=window.innerWidth;height=window.innerHeight;
+  const dpr=Math.min(window.devicePixelRatio||1,2);
+  canvas.width=Math.floor(width*dpr);canvas.height=Math.floor(height*dpr);
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+}
+function initParticles(){
+  const count=Math.max(18,Math.min(30,Math.floor((width*height)/48000)));
+  const palette=['rgba(37,99,235,.24)','rgba(14,165,233,.22)','rgba(96,165,250,.26)','rgba(99,102,241,.18)'];
+  particles=Array.from({length:count},(_,i)=>({
+    x:Math.random()*width,y:Math.random()*height,
+    vx:(Math.random()-.5)*.28,vy:(Math.random()-.5)*.24-.06,
+    r:1.4+Math.random()*1.9,color:palette[i%palette.length],phase:Math.random()*Math.PI*2
+  }));
+}
+function drawSwarm(now){
+  ctx.clearRect(0,0,width,height);
+  for(let i=0;i<particles.length;i++){
+    const p=particles[i];
+    if(!reduceMotion){
+      p.x+=p.vx;p.y+=p.vy;
+      if(p.x<-20)p.x=width+20;else if(p.x>width+20)p.x=-20;
+      if(p.y<-20)p.y=height+20;else if(p.y>height+20)p.y=-20;
+    }
+    const pulse=.65+.35*Math.sin(now*.0014+p.phase);
+    ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
+    ctx.fillStyle=p.color;ctx.globalAlpha=pulse*.78;ctx.fill();
+    for(let j=i+1;j<particles.length;j++){
+      const q=particles[j],dist=Math.hypot(p.x-q.x,p.y-q.y);
+      if(dist<132){
+        ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(q.x,q.y);
+        ctx.strokeStyle='rgba(59,130,246,'+((1-dist/132)*.085).toFixed(3)+')';
+        ctx.lineWidth=.85;ctx.globalAlpha=1;ctx.stroke();
+      }
+    }
+    const mdist=Math.hypot(p.x-pointer.x,p.y-pointer.y);
+    if(mdist<145){
+      ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(pointer.x,pointer.y);
+      ctx.strokeStyle='rgba(37,99,235,'+((1-mdist/145)*.15).toFixed(3)+')';
+      ctx.lineWidth=.9;ctx.globalAlpha=1;ctx.stroke();
+    }
+  }
+  ctx.globalAlpha=1;
+  if(!reduceMotion) requestAnimationFrame(drawSwarm);
+}
+resizeCanvas();initParticles();
+window.addEventListener('resize',()=>{resizeCanvas();initParticles();});
+requestAnimationFrame(drawSwarm);
+const ambient=document.getElementById('ambient-layer');
+if(!reduceMotion){
+  window.addEventListener('pointermove',e=>{
+    pointer.x=e.clientX;pointer.y=e.clientY;
+    ambient.style.transform='translate3d('+((e.clientX/window.innerWidth-.5)*-18).toFixed(1)+'px,'+((e.clientY/window.innerHeight-.5)*-14).toFixed(1)+'px,0)';
+  },{passive:true});
+  window.addEventListener('pointerleave',()=>{pointer.x=-9999;pointer.y=-9999;ambient.style.transform='translate3d(0,0,0)';});
+}
+})();
 </script>
 </body>
 </html>`;
-  return 'data:text/html;charset=utf-8;base64,' + Buffer.from(loadingHtml, 'utf-8').toString('base64');
+  return 'data:text/html;charset=utf-8;base64,' + Buffer.from(html, 'utf-8').toString('base64');
 }
 
 function currentBrowserState(entry) {
@@ -1889,10 +2116,8 @@ function escapeHtml(value) {
 
 function failureHtml(status) {
   // 对齐 Python 桌面失败页（desktop_app._build_loading_html 的 error-panel +
-  // _build_failed_status 的标题/原因/诊断路径）：深色主题、错误原因可选中复制、
-  // 日志与诊断文件路径、退出按钮。窗口保留由用户退出，
-  // 不做"弹原生框即退出"。
-  const logoSvg = resolveLogoSvg();
+  // _build_failed_status 的标题/原因/诊断路径）：Genesis 亮色瓷白主题、错误原因可选中复制、
+  // 日志与诊断文件路径、一键复制、退出按钮。窗口保留由用户退出，不做"弹原生框即退出"。
   const diagnosticMeta = status.diagnosticPath
     ? `\n诊断文件：${escapeHtml(status.diagnosticPath)}`
     : '';
@@ -1903,41 +2128,81 @@ function failureHtml(status) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
-html,body{width:100%;height:100%;overflow:hidden;background:#0f172a;
-font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
-color:#e2e8f0;display:flex;align-items:center;justify-content:center}
-.root{width:min(680px,calc(100% - 48px));padding:40px}
-.panel{display:flex;flex-direction:column;align-items:center;gap:24px;text-align:center}
-.error-icon{width:52px;height:52px;border-radius:50%;display:flex;align-items:center;
-justify-content:center;background:rgba(239,68,68,.14);color:#f87171;font-size:30px;font-weight:700}
-.error-title{font-size:20px;font-weight:700;color:#f8fafc}
-.error-message{max-width:620px;color:#cbd5e1;font-size:13px;line-height:1.7;
-white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;text-align:left;
-width:100%;padding:14px 16px;border:1px solid #334155;border-radius:10px;background:#111827}
-.error-meta{width:100%;padding:12px 16px;border:1px solid #334155;border-radius:10px;
-background:#111827;color:#94a3b8;font-size:12px;line-height:1.6;text-align:left;
-white-space:pre-wrap;overflow-wrap:anywhere;user-select:text}
-.hint{color:#64748b;font-size:12px;max-width:560px;line-height:1.6}
-.close-button{border:0;border-radius:8px;padding:10px 24px;background:#2563eb;color:white;
-font-size:14px;cursor:pointer;margin-top:4px}
-.close-button:hover{background:#1d4ed8}
+html,body{width:100%;height:100%;overflow:hidden;
+  background:radial-gradient(ellipse 74% 68% at 50% 42%,#ffffff 0%,#f7fafe 58%,#eef4fc 100%);
+  font-family:'PingFang SC','HarmonyOS Sans SC','Microsoft YaHei UI',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+  color:#1e293b;display:flex;align-items:center;justify-content:center;-webkit-font-smoothing:antialiased}
+.dot-field{position:fixed;inset:0;background-image:radial-gradient(circle,rgba(37,99,235,.08) 1.15px,transparent 1.15px);
+  background-size:26px 26px;pointer-events:none;
+  -webkit-mask-image:radial-gradient(ellipse 56% 52% at 50% 44%,rgba(0,0,0,.85) 0%,rgba(0,0,0,.2) 55%,transparent 86%);
+  mask-image:radial-gradient(ellipse 56% 52% at 50% 44%,rgba(0,0,0,.85) 0%,rgba(0,0,0,.2) 55%,transparent 86%)}
+.root{position:relative;z-index:2;width:min(620px,calc(100% - 48px));padding:24px}
+.error-card{width:100%;padding:32px 32px 28px;border-radius:20px;background:rgba(255,255,255,.94);
+  border:1px solid #e2ecf8;box-shadow:0 22px 54px -12px rgba(15,23,42,.1),0 4px 14px -2px rgba(15,23,42,.04);
+  backdrop-filter:blur(14px);display:flex;flex-direction:column;align-items:center;gap:16px;text-align:center}
+.error-header{display:flex;align-items:center;gap:12px}
+.error-icon{width:44px;height:44px;border-radius:14px;background:#fef2f2;border:1px solid #fecaca;
+  color:#dc2626;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.error-title{font-size:20px;font-weight:700;color:#0f172a;letter-spacing:-.015em}
+.error-message{width:100%;padding:13px 16px;border-radius:12px;background:#fff8f8;border:1px solid #fee2e2;
+  color:#991b1b;font-size:13px;line-height:1.65;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text}
+.error-meta-wrap{position:relative;width:100%}
+.error-meta{width:100%;padding:13px 16px;padding-right:84px;border-radius:12px;background:#f8fafd;
+  border:1px solid #e2ecf8;color:#475569;font-family:'Cascadia Code','JetBrains Mono','SFMono-Regular',Consolas,monospace;
+  font-size:12px;line-height:1.65;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text}
+.copy-btn{position:absolute;top:10px;right:10px;border:1px solid #cbd9ee;border-radius:8px;padding:5px 10px;
+  background:#fff;color:#475569;font-family:inherit;font-size:11.5px;font-weight:500;cursor:pointer;
+  transition:background-color .16s ease,color .16s ease,border-color .16s ease}
+.copy-btn:hover{background:#eaf2ff;border-color:rgba(37,99,235,.35);color:#2563eb}
+.hint{color:#64748b;font-size:12.5px;max-width:490px;line-height:1.6}
+.close-button{border:0;border-radius:10px;padding:10px 26px;background:#2563eb;color:#fff;font-family:inherit;
+  font-size:13.5px;font-weight:600;cursor:pointer;margin-top:4px;box-shadow:0 4px 12px rgba(37,99,235,.24);
+  transition:background-color .18s ease,transform .15s ease,box-shadow .18s ease}
+.close-button:hover{background:#1d4ed8;transform:translateY(-1px);box-shadow:0 6px 16px rgba(37,99,235,.3)}
+.close-button:active{transform:translateY(0)}
+.close-button:focus-visible,.copy-btn:focus-visible{outline:2px solid #2563eb;outline-offset:2px}
 </style>
 </head>
 <body>
+<div class="dot-field" aria-hidden="true"></div>
 <div class="root">
-<div class="panel">
-<div class="logo">${logoSvg}</div>
-<div class="error-icon">!</div>
-<div class="error-title">${escapeHtml(status.title)}</div>
-<div class="error-message">${escapeHtml(status.message)}</div>
-<div class="error-meta">日志文件：${escapeHtml(mainLogPath())}${diagnosticMeta}
+<div class="error-card" role="alert">
+  <div class="error-header">
+    <div class="error-icon" aria-hidden="true">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12.5"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+      </svg>
+    </div>
+    <h2 class="error-title" id="error-title">${escapeHtml(status.title)}</h2>
+  </div>
+  <div class="error-message" id="error-message">${escapeHtml(status.message)}</div>
+  <div class="error-meta-wrap">
+    <div class="error-meta" id="error-meta">日志文件：${escapeHtml(mainLogPath())}${diagnosticMeta}
 
 排查时可将上述文件提供给支持人员。</div>
-<div class="hint">若为安装后的首次启动，常见原因是安全软件扫描新文件导致的瞬时故障，重新启动应用通常可恢复。</div>
-<button class="close-button" id="close-button" type="button">退出 WorkSwarm</button>
+    <button class="copy-btn" id="copy-meta-btn" type="button">复制信息</button>
+  </div>
+  <div class="hint">若为安装后的首次启动，常见原因是安全软件扫描新文件导致的瞬时故障，重新启动应用通常可恢复。</div>
+  <button class="close-button" id="close-button" type="button">退出 启元AI</button>
 </div>
 </div>
 <script>
+document.getElementById('copy-meta-btn').addEventListener('click', async () => {
+  const btn = document.getElementById('copy-meta-btn');
+  const text = [
+    document.getElementById('error-title').textContent,
+    document.getElementById('error-message').textContent,
+    document.getElementById('error-meta').textContent,
+  ].join('\\n\\n');
+  try {
+    await navigator.clipboard.writeText(text);
+    btn.textContent = '已复制';
+    setTimeout(() => { btn.textContent = '复制信息'; }, 1800);
+  } catch {
+    btn.textContent = '请手动选中';
+    setTimeout(() => { btn.textContent = '复制信息'; }, 1800);
+  }
+});
 document.getElementById('close-button').addEventListener('click', () => {
   if (window.jiuwenDesktop && typeof window.jiuwenDesktop.closeWindow === 'function') {
     window.jiuwenDesktop.closeWindow();
@@ -1953,8 +2218,7 @@ document.getElementById('close-button').addEventListener('click', () => {
 
 function diagnosingHtml() {
   // 对齐 Python 桌面 diagnosing 态（"正在诊断启动失败原因"）：doctor 运行期间
-  // （最长 60s）的过渡页，避免用户面对空白或旧页面。
-  const logoSvg = resolveLogoSvg();
+  // （最长 60s）的亮色过渡页，避免用户面对空白或旧页面。
   const html = `<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
@@ -1962,27 +2226,67 @@ function diagnosingHtml() {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
-html,body{width:100%;height:100%;overflow:hidden;background:#0f172a;
-font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
-color:#e2e8f0;display:flex;align-items:center;justify-content:center}
-.panel{display:flex;flex-direction:column;align-items:center;gap:24px;padding:40px}
-.logo svg{width:64px;height:64px;border-radius:16px}
-.error-icon{width:52px;height:52px;border-radius:50%;display:flex;align-items:center;
-justify-content:center;background:rgba(239,68,68,.14);color:#f87171;font-size:30px;font-weight:700}
-.error-title{font-size:20px;font-weight:700;color:#f8fafc}
-.error-message{color:#cbd5e1;font-size:13px;line-height:1.7}
-.spinner{width:32px;height:32px;border:3px solid rgba(148,163,184,.2);
-border-top-color:#60a5fa;border-radius:50%;animation:spin 1.5s linear infinite}
-@keyframes spin{to{transform:rotate(360deg)}}
+html,body{width:100%;height:100%;overflow:hidden;
+  background:radial-gradient(ellipse 74% 68% at 50% 42%,#ffffff 0%,#f7fafe 58%,#eef4fc 100%);
+  font-family:'PingFang SC','HarmonyOS Sans SC','Microsoft YaHei UI',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+  color:#1e293b;display:flex;align-items:center;justify-content:center;-webkit-font-smoothing:antialiased;user-select:none}
+.dot-field{position:fixed;inset:0;background-image:radial-gradient(circle,rgba(37,99,235,.08) 1.15px,transparent 1.15px);
+  background-size:26px 26px;pointer-events:none;
+  -webkit-mask-image:radial-gradient(ellipse 56% 52% at 50% 44%,rgba(0,0,0,.85) 0%,rgba(0,0,0,.2) 55%,transparent 86%);
+  mask-image:radial-gradient(ellipse 56% 52% at 50% 44%,rgba(0,0,0,.85) 0%,rgba(0,0,0,.2) 55%,transparent 86%)}
+.panel{position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;text-align:center;padding:40px}
+.diag-emblem{position:relative;width:148px;height:148px;display:flex;align-items:center;justify-content:center;margin-bottom:18px}
+.diag-radar{position:absolute;inset:0;width:148px;height:148px;animation:spinCW 2.4s linear infinite}
+@keyframes spinCW{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+.medallion{width:84px;height:84px;border-radius:50%;padding:6px;
+  background:linear-gradient(155deg,rgba(255,255,255,.98) 0%,rgba(238,246,255,.92) 100%);
+  border:1px solid rgba(255,255,255,.95);
+  box-shadow:0 16px 36px -6px rgba(37,99,235,.15),0 4px 12px -4px rgba(15,23,42,.07);
+  display:flex;align-items:center;justify-content:center}
+.genesis-logo{width:70px;height:70px;display:block}
+.diag-badge{display:inline-flex;align-items:center;padding:4px 12px;border-radius:9999px;
+  background:#fef3c7;color:#b45309;font-size:12px;font-weight:600;margin-bottom:12px}
+.diag-title{font-size:21px;font-weight:700;color:#0f172a;margin-bottom:8px}
+.diag-desc{font-size:13.5px;color:#475569;line-height:1.65;max-width:420px;margin-bottom:24px}
+.progress-rail{position:relative;width:224px;height:4px;border-radius:9999px;background:#fef3c7;overflow:hidden}
+.progress-beam{position:absolute;top:0;left:0;width:44%;height:100%;border-radius:9999px;
+  background:linear-gradient(90deg,rgba(217,119,6,.15) 0%,#d97706 50%,#f59e0b 88%,rgba(245,158,11,.2) 100%);
+  animation:beamSlide 1.85s cubic-bezier(.45,.05,.55,.95) infinite}
+@keyframes beamSlide{0%{transform:translateX(-115%)}100%{transform:translateX(255%)}}
+@media (prefers-reduced-motion:reduce){.diag-radar{animation:none!important}.progress-beam{animation-duration:3.6s}}
 </style>
 </head>
 <body>
-<div class="panel">
-<div class="logo">${logoSvg}</div>
-<div class="error-icon">!</div>
-<div class="error-title">正在诊断启动失败原因</div>
-<div class="error-message">服务启动失败，正在检查本机运行环境…</div>
-<div class="spinner"></div>
+<div class="dot-field" aria-hidden="true"></div>
+<div class="panel" aria-live="polite">
+  <div class="diag-emblem" aria-hidden="true">
+    <svg class="diag-radar" viewBox="0 0 148 148" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="radarWarn" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="#D97706" stop-opacity="0"/>
+          <stop offset="100%" stop-color="#D97706" stop-opacity=".9"/>
+        </linearGradient>
+      </defs>
+      <circle cx="74" cy="74" r="64" stroke="rgba(217,119,6,.16)" stroke-width="1.5" stroke-dasharray="4 6"/>
+      <path d="M 74 10 A 64 64 0 0 1 138 74" stroke="url(#radarWarn)" stroke-width="2.5" stroke-linecap="round"/>
+      <circle cx="138" cy="74" r="3.8" fill="#D97706" stroke="#FFFFFF" stroke-width="1.8"/>
+    </svg>
+    <div class="medallion">
+      <svg class="genesis-logo" viewBox="-64 -64 128 128" xmlns="http://www.w3.org/2000/svg">
+        <circle cx="0" cy="0" r="56" fill="#D8EEFF"/>
+        <circle cx="0" cy="0" r="45.5" fill="#A8D0F8"/>
+        <circle cx="0" cy="0" r="35" fill="#6AAEE8"/>
+        <circle cx="0" cy="0" r="24.5" fill="#2E7DD8"/>
+        <circle cx="0" cy="0" r="14" fill="#0A50B8"/>
+        <circle cx="0" cy="0" r="5" fill="#082E80"/>
+        <text x="0" y="10" text-anchor="middle" font-family="Georgia,'Times New Roman',serif" font-size="48" fill="#FFFFFF">G</text>
+      </svg>
+    </div>
+  </div>
+  <span class="diag-badge">运行环境自检中</span>
+  <h2 class="diag-title">正在诊断启动失败原因</h2>
+  <p class="diag-desc">服务启动失败，正在检查本机运行环境…</p>
+  <div class="progress-rail" role="progressbar" aria-label="诊断进度"><div class="progress-beam"></div></div>
 </div>
 </body>
 </html>`;
@@ -1997,7 +2301,7 @@ async function showStartupFailure(error) {
   console.error('[electron] startup failed', error);
   if (!mainWindow || mainWindow.isDestroyed()) {
     const detail = error instanceof Error ? `${error.message}\n${error.stack || ''}` : String(error);
-    dialog.showErrorBox('WorkSwarm failed to start', detail);
+    dialog.showErrorBox('启元AI WorkPal failed to start', detail);
     requestShutdown(1);
     return;
   }
@@ -2024,7 +2328,7 @@ async function showStartupFailure(error) {
   } catch (diagnosticError) {
     console.error('[electron] failed to build startup diagnostics', diagnosticError);
     status = {
-      title: 'WorkSwarm 服务启动失败',
+      title: '启元AI WorkPal 服务启动失败',
       message: shortStartupError(error?.message) || '未知启动错误',
       component: 'desktop-startup',
       diagnosticPath: startupDiagnosticsDir,
@@ -2037,7 +2341,7 @@ async function showStartupFailure(error) {
     mainWindow.focus();
   } catch (loadError) {
     console.error('[electron] failed to render startup failure page', loadError);
-    dialog.showErrorBox('WorkSwarm failed to start', status.message);
+    dialog.showErrorBox('启元AI WorkPal failed to start', status.message);
     requestShutdown(1);
   }
 }
@@ -2672,14 +2976,14 @@ function buildStartupFailureStatus(error, doctorResult, childFailure) {
     const role = String(childFailure.process_role || 'service');
     const errorType = String(childFailure.error_type || 'Error');
     return {
-      title: 'WorkSwarm 服务启动失败',
+      title: '启元AI WorkPal 服务启动失败',
       message: `${role}: ${errorType}: ${shortStartupError(childFailure.message || error?.message)}`,
       component: role,
       diagnosticPath: childFailure.diagnostic_path || startupDiagnosticsDir,
     };
   }
   return {
-    title: 'WorkSwarm 服务启动失败',
+    title: '启元AI WorkPal 服务启动失败',
     message: shortStartupError(error?.message) || '未知启动错误',
     component: 'desktop-startup',
     diagnosticPath: startupDiagnosticsDir,
@@ -3308,13 +3612,13 @@ function registerIpcHandlers() {
 async function createMainWindow() {
   const initialArea = process.platform === 'darwin' ? screen.getPrimaryDisplay().workAreaSize : { width: 1600, height: 1000 };
   mainWindow = new BrowserWindow({
-    title: 'WorkSwarm',
+    title: '启元AI WorkPal',
     width: Math.min(1600, initialArea.width),
     height: Math.min(1000, initialArea.height),
     enableLargerThanScreen: true,
     minWidth: 1100,
     minHeight: 720,
-    backgroundColor: '#0f172a',
+    backgroundColor: '#f7fafe',
     show: false,
     autoHideMenuBar: true,
     icon: resolveIconPath(),

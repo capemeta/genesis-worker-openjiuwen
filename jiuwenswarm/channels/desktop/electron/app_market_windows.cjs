@@ -69,7 +69,7 @@ function createAppMarketWindows(BaseWindow, WebContentsView, getOwner, getIcon, 
     }
     const win = new BaseWindow({
       parent: process.platform === 'win32' ? undefined : owner,
-      title: title ? `${String(title)} · WorkSwarm` : 'WorkSwarm',
+      title: title ? `${String(title)} · 启元AI WorkPal` : '启元AI WorkPal',
       icon: getIcon(), skipTaskbar: true,
       width: 1200, height: 800, show: false,
     });
@@ -79,7 +79,7 @@ function createAppMarketWindows(BaseWindow, WebContentsView, getOwner, getIcon, 
     } });
     const contents = view.webContents;
     win.contentView.addChildView(view);
-    const entry = { window: win, view, title: title ? `${String(title)} · WorkSwarm` : 'WorkSwarm', embedded: false, entryUrl: null, loadingUrl: null, navigation: 0, hidden: false };
+    const entry = { window: win, view, title: title ? `${String(title)} · 启元AI WorkPal` : '启元AI WorkPal', embedded: false, entryUrl: null, loadingUrl: null, navigation: 0, hidden: false };
     windows.set(appId, entry);
     resources.start();
     win.setMenuBarVisibility(false);

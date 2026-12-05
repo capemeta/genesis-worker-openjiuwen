@@ -539,7 +539,7 @@ class GenesisAuthService:
     ) -> GenesisSessionRecord:
         """Refresh the active session, optionally hydrating profile & platform health.
 
-        The session lock keeps local credential changes ordered across Worker
+        The session lock keeps local credential changes ordered across WorkPal
         processes. Save rotated tokens before optional Platform probes.
         """
         should_probe = force if probe_platform is None else probe_platform
@@ -681,7 +681,7 @@ class GenesisAuthService:
         return updated
 
     def get_valid_session(self) -> GenesisSessionRecord:
-        """Return the current identity and usable token for downstream Worker consumers.
+        """Return the current identity and usable token for downstream WorkPal consumers.
 
         Proactively rotates the token before expiry. If the auth server suffers a
         transient network/5xx hiccup during proactive renewal while the current
@@ -712,7 +712,7 @@ class GenesisAuthService:
             raise
 
     def get_valid_access_token(self) -> str:
-        """Return a usable Bearer access token for downstream Worker consumers."""
+        """Return a usable Bearer access token for downstream WorkPal consumers."""
         return self.get_valid_session().access_token
 
     def logout(self, unified: bool = False) -> dict[str, Any]:
@@ -1192,7 +1192,7 @@ class GenesisAuthService:
             "Accept": "application/json",
         }
         base = cfg.platform_base_url.rstrip("/")
-        # Prefer Worker Model Gateway /me (matches genesis-model-gateway audience),
+        # Prefer WorkPal Model Gateway /me (matches genesis-model-gateway audience),
         # falling back to /api/v1/profile/me for platform-api audience tokens.
         for endpoint in (f"{base}/api/model-gateway/v1/me", f"{base}/api/v1/profile/me"):
             try:
@@ -1249,7 +1249,7 @@ class GenesisAuthService:
         cfg: GenesisAuthConfig,
         access_token: str,
     ) -> tuple[bool, str, bool]:
-        """Probe Genesis Platform connectivity and Worker model gateway readiness."""
+        """Probe Genesis Platform connectivity and WorkPal model gateway readiness."""
         if not cfg.platform_base_url:
             return False, "未配置启元平台地址", False
         timeout = min(cfg.http_timeout_seconds, 4.0)

@@ -1,4 +1,4 @@
-; JiuwenSwarm Electron Installer Script (Windows)
+﻿; JiuwenSwarm Electron Installer Script (Windows)
 ; 使用 build-electron-exe.ps1，优先 Inno Setup 7。
 ; 应用名 / 版本号 / 壳 exe 名 / 后端 exe 名由 build-electron-exe.ps1 经
 ; /DMyAppName=... /DMyAppVersion=... /DMyAppExeName=... /DBackendExecutableName=...
@@ -12,13 +12,16 @@
 #endif
 
 #ifndef MyAppName
-  #define MyAppName "WorkSwarm"
+  #define MyAppName "WorkPal"
+#endif
+#ifndef MyAppDisplayName
+  #define MyAppDisplayName "启元AI WorkPal"
 #endif
 #ifndef MyAppVersion
   #define MyAppVersion "0.0.0"
 #endif
 #ifndef MyAppExeName
-  #define MyAppExeName "WorkSwarm.exe"
+  #define MyAppExeName "WorkPal.exe"
 #endif
 #ifndef BackendExecutableName
   #define BackendExecutableName "workswarm.exe"
@@ -26,8 +29,7 @@
 #ifndef BuildSetupBaseName
   #define BuildSetupBaseName MyAppName + "-setup-" + MyAppVersion
 #endif
-#define MyAppPublisher "openJiuwen"
-#define MyAppURL "https://openjiuwen.com"
+#define MyAppPublisher "启元AI"
 ; 项目根目录 = 脚本所在目录（scripts）的上一级。ISCC 不折叠 "..\"，相对路径会
 ; 带着 "scripts\..\" 原样参与文件扫描，叠加 Electron 包内 node_modules 的深层
 ; 路径后可触顶 Windows MAX_PATH(260)，报"系统找不到指定的路径"；因此 dist 与
@@ -37,15 +39,14 @@
 [Setup]
 ; Keep the established desktop AppId so per-user Python desktop installs are
 ; upgraded in place instead of being uninstalled as a separate product.
-AppId={{6DC96977-C194-44FE-812D-D4F0B576BD905}
-AppName={#MyAppName}
+AppId={{A7F3C2D1-8E4B-4F19-9A62-3E8D5B1C4F20}
+AppName={#MyAppDisplayName}
 AppVersion={#MyAppVersion}
 AppPublisher={#MyAppPublisher}
-AppPublisherURL={#MyAppURL}
 DefaultDirName={localappdata}\Programs\{#MyAppName}
 ; In-place updates must retain a user's existing custom per-user directory.
 UsePreviousAppDir=yes
-DefaultGroupName={#MyAppName}
+DefaultGroupName={#MyAppDisplayName}
 OutputDir={#ProjectRoot}\dist
 #ifdef ELECTRON_FRONTEND_ONLY
   OutputBaseFilename={#MyAppName}-frontend-test-{#MyAppVersion}
@@ -56,8 +57,10 @@ OutputDir={#ProjectRoot}\dist
     OutputBaseFilename={#BuildSetupBaseName}
   #endif
 #endif
-SetupIconFile={#ProjectRoot}\jiuwenswarm\channels\web\frontend\public\logo.ico
+SetupIconFile={#ProjectRoot}\jiuwenswarm\channels\web\frontend\public\genesis\logo.ico
 UninstallDisplayIcon={app}\logo-{#MyAppVersion}.ico
+WizardImageFile={#ProjectRoot}\jiuwenswarm\channels\web\frontend\public\genesis\wizard-banner.bmp
+WizardSmallImageFile={#ProjectRoot}\jiuwenswarm\channels\web\frontend\public\genesis\wizard-small.bmp
 Compression=lzma2/normal
 SolidCompression=yes
 WizardStyle=modern
@@ -66,7 +69,7 @@ PrivilegesRequired=lowest
 ; 与 installer.iss 一致：冻结后端子进程终身持有这些命名互斥体
 ; （jiuwenswarm_exe_entry.py），Setup/Uninstall 在应用运行时直接拒绝，
 ; 而不是靠 CloseApplications 强杀丢掉未保存的界面状态。
-AppMutex=JiuwenSwarm.App,Global\JiuwenSwarm.App,WorkSwarm.App,Global\WorkSwarm.App
+AppMutex=JiuwenSwarm.App,Global\JiuwenSwarm.App,WorkSwarm.App,Global\WorkSwarm.App,{#MyAppName}.App,Global\{#MyAppName}.App
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 CloseApplications=yes
@@ -80,9 +83,10 @@ ChangesEnvironment=yes
   SignToolRetryDelay=5000
 #endif
 DisableDirPage=no
-DisableProgramGroupPage=no
+DisableProgramGroupPage=yes
 
 [Languages]
+Name: "chinesesimplified"; MessagesFile: "compiler:Languages\ChineseSimplified.isl"
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
@@ -91,7 +95,7 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 [Files]
 Source: "{#ProjectRoot}\scripts\preserve-windows-cli.ps1"; Flags: dontcopy
 Source: "{#ProjectRoot}\dist\{#MyAppName}-Electron\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "{#ProjectRoot}\jiuwenswarm\channels\web\frontend\public\logo.ico"; DestDir: "{app}"; DestName: "logo-{#MyAppVersion}.ico"; Flags: ignoreversion
+Source: "{#ProjectRoot}\jiuwenswarm\channels\web\frontend\public\genesis\logo.ico"; DestDir: "{app}"; DestName: "logo-{#MyAppVersion}.ico"; Flags: ignoreversion
 
 [InstallDelete]
 ; Replace Electron resources as a unit and remove application-owned directories
@@ -111,9 +115,9 @@ Filename: "{app}\resources\backend\{#BackendExecutableName}"; Parameters: "--des
 #endif
 
 [Icons]
-Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\logo-{#MyAppVersion}.ico"
-Name: "{group}\{cm:UninstallProgram,{#MyAppName}}"; Filename: "{uninstallexe}"
-Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon; IconFilename: "{app}\logo-{#MyAppVersion}.ico"
+Name: "{group}\{#MyAppDisplayName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\logo-{#MyAppVersion}.ico"
+Name: "{group}\{cm:UninstallProgram,{#MyAppDisplayName}}"; Filename: "{uninstallexe}"
+Name: "{autodesktop}\{#MyAppDisplayName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon; IconFilename: "{app}\logo-{#MyAppVersion}.ico"
 
 [UninstallDelete]
 ; 清理运行期可能落在安装目录内的文件（后端子进程的工作目录在 resources\backend
@@ -123,7 +127,7 @@ Type: files; Name: "{app}\{#MyAppExeName}"
 Type: dirifempty; Name: "{app}"
 
 [Run]
-Filename: "{win}\explorer.exe"; Parameters: """{app}\{#MyAppExeName}"""; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall
+Filename: "{win}\explorer.exe"; Parameters: """{app}\{#MyAppExeName}"""; Description: "{cm:LaunchProgram,{#StringChange(MyAppDisplayName, '&', '&&')}}"; Flags: nowait postinstall
 
 [Code]
 #include "windows-cli-preservation.iss"
@@ -133,8 +137,8 @@ Filename: "{win}\explorer.exe"; Parameters: """{app}\{#MyAppExeName}"""; Descrip
 // 安装需要 runas 调用旧卸载器；新安装随后落到当前用户目录。
 
 const
-  LegacyUninstallSubkey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{6DC96977-C194-44FE-812D-D4F0B576BD905}_is1';
-  LegacyUninstallWowSubkey = 'Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\{6DC96977-C194-44FE-812D-D4F0B576BD905}_is1';
+  LegacyUninstallSubkey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{A7F3C2D1-8E4B-4F19-9A62-3E8D5B1C4F20}_is1';
+  LegacyUninstallWowSubkey = 'Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\{A7F3C2D1-8E4B-4F19-9A62-3E8D5B1C4F20}_is1';
   LegacyAdminUninstallPollIntervalMs = 500;
   LegacyAdminUninstallWaitAttempts = 240;
 
@@ -293,7 +297,7 @@ begin
     // Inno 6 cannot install long paths. Check before touching the old install.
     if Length(ExpandConstant('{app}')) + 1 + {#MaxPayloadRelativePath} > 249 then
     begin
-      Result := '安装路径太长。请选择更短的目录，例如 D:\WorkSwarm。';
+      Result := '安装路径太长。请选择更短的目录，例如 D:\{#MyAppName}。';
       Exit;
     end;
   #endif

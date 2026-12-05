@@ -91,7 +91,7 @@ GENESIS_SKILL_LOCAL_FORK_ENABLED = False
 
 
 def is_valid_local_skill_name(name: str | None) -> bool:
-    """Validate skill folder / frontmatter name against Agent Skills & Worker rules."""
+    """Validate skill folder / frontmatter name against Agent Skills & WorkPal rules."""
     text = (name or "").strip()
     return bool(text) and len(text) <= _MAX_LOCAL_NAME_LEN and bool(_LOCAL_NAME_RE.fullmatch(text))
 
@@ -191,7 +191,7 @@ def _rollback_transaction(skills_dir: Path, tx_dir: Path, journal: dict[str, Any
 
 
 def validate_genesis_package_content(root: Path, expected_name: str) -> dict[str, Any]:
-    """Defense-in-depth validation for Worker-side pure-instruction & template skills."""
+    """Defense-in-depth validation for WorkPal-side pure-instruction & template skills."""
     if not is_valid_local_skill_name(expected_name):
         raise GenesisSkillError(
             "INVALID_PORTABLE_NAME",

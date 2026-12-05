@@ -1,8 +1,8 @@
 > **项目说明**：**genesis WorkPal** 是基于 [openJiuwen-ai/jiuwenswarm](https://github.com/openJiuwen-ai/jiuwenswarm)（Apache-2.0）Fork 并长期独立演进的衍生项目。
-> 协作与分支规范见：[Git 协作与官方同步指南](docs/worker/Git协作与官方同步指南_2026-11-30.md)。
-> 本地执行、企业工具与远程 Run 的边界见 [genesis WorkPal 与 Platform 能力接入设计](docs/worker/顶层设计/工作台与平台能力接入设计_2026-12-04.md)。
-> 产品化与界面视觉升级方案见：[启元AI WorkPal 产品化与 UI 视觉升级设计方案](docs/worker/产品化与UI视觉升级设计方案_2026-12-01.md)。
-> Platform 技能接入落地设计见：[Genesis Platform 技能接入 WorkPal 落地设计方案](docs/worker/Platform技能接入落地设计方案_2026-12-03.md)。
+> 协作与分支规范见：[Git 协作与官方同步指南](docs/workpal/Git协作与官方同步指南_2026-11-30.md)。
+> 本地执行、企业工具与远程 Run 的边界见 [genesis WorkPal 与 Platform 能力接入设计](docs/workpal/顶层设计/工作台与平台能力接入设计_2026-12-04.md)。
+> 产品化与界面视觉升级方案见：[启元AI WorkPal 产品化与 UI 视觉升级设计方案](docs/workpal/产品化与UI视觉升级设计方案_2026-12-01.md)。
+> Platform 技能接入落地设计见：[Genesis Platform 技能接入 WorkPal 落地设计方案](docs/workpal/Platform技能接入落地设计方案_2026-12-03.md)。
 
 ---
 

@@ -275,7 +275,7 @@ export const useGenesisAuthStore = create<GenesisAuthStoreState>((set, get) => {
         scheduleKeepalive(res.authenticated, res.status, res.session);
       } catch (err) {
         if (generation !== sessionGeneration) return;
-        // Offline / local-only startup must never disrupt normal Worker usage.
+        // Offline / local-only startup must never disrupt normal WorkPal usage.
         set({
           loading: false,
           error: silent ? get().error : toGenesisAuthError(err),

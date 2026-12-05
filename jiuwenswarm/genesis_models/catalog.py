@@ -92,7 +92,7 @@ class GenesisEnterpriseModel:
 
 
 def is_genesis_model_entry(entry: Any) -> bool:
-    """Return True if a Worker model config entry comes from Genesis Platform."""
+    """Return True if a WorkPal model config entry comes from Genesis Platform."""
     if not isinstance(entry, dict):
         return False
     return entry.get("source") == GENESIS_PLATFORM_MODEL_SOURCE
@@ -105,7 +105,7 @@ def build_genesis_model_entry(
     local_proxy_key: str,
     tenant_name: str = "",
 ) -> dict[str, Any]:
-    """Convert a GenesisEnterpriseModel into a read-only Worker runtime model entry.
+    """Convert a GenesisEnterpriseModel into a read-only WorkPal runtime model entry.
 
     Entries are overlaid at runtime by get_available_models() and never persisted
     to config.yaml. Actual inference requests go through the local loopback proxy
@@ -190,7 +190,7 @@ def clear_genesis_models_cache() -> None:
 
 
 class GenesisModelCatalogService:
-    """Synchronizes enterprise models & quota from Genesis Platform for Worker."""
+    """Synchronizes enterprise models & quota from Genesis Platform for WorkPal."""
 
     def __init__(
         self,
@@ -383,7 +383,7 @@ class GenesisModelCatalogService:
         return result
 
     def list_runtime_entries(self, *, allow_network: bool = True) -> list[dict[str, Any]]:
-        """Build read-only Worker model entries for get_available_models()."""
+        """Build read-only WorkPal model entries for get_available_models()."""
         status = self._auth.get_status()
         if not status.get("authenticated"):
             return []
